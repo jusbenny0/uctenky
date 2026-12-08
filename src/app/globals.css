@@ -1,47 +1,129 @@
 @import "tailwindcss";
 
+/* Pokladní páska: viz docs/DESIGN.md */
 :root {
-  --canvas: #f7f5ef;
-  --surface: #fffdf8;
-  --surface-muted: #f1efe8;
-  --ink: #172522;
-  --ink-muted: #68746f;
-  --line: #dedfd7;
-  --line-strong: #c7cbc2;
-  --accent: #087f78;
-  --accent-strong: #05645f;
-  --accent-soft: #e0f1ed;
-  --warning: #a76416;
-  --warning-soft: #fff0d7;
-  --danger: #b64545;
-  --shadow-card: 0 10px 30px rgb(23 37 34 / 0.06);
-  --radius-card: 22px;
-  --radius-control: 14px;
+  --pult: #151617;
+  --pult-ink: #e6e7e3;
+  --pult-muted: #8d908c;
+  --pult-line: #2c2e30;
+  --paper: #eef0ec;
+  --ink: #1b1c1e;
+  --ink-soft: #5b5e62;
+  --rule: #b4b7b3;
+  --red: #c4301c;
+  --tooth: 7px;
 }
 
 @theme inline {
-  --color-background: var(--canvas);
-  --color-foreground: var(--ink);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-pult: var(--pult);
+  --color-pult-ink: var(--pult-ink);
+  --color-pult-muted: var(--pult-muted);
+  --color-pult-line: var(--pult-line);
+  --color-paper: var(--paper);
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-rule: var(--rule);
+  --color-red: var(--red);
+  --font-sans: var(--font-archivo);
+  --font-mono: var(--font-plex-mono);
 }
 
 * { box-sizing: border-box; }
-html { background: var(--canvas); }
-body {
-  background: var(--canvas);
-  color: var(--ink);
-  font-family: Arial, Helvetica, sans-serif;
-}
+html { background: var(--pult); color-scheme: dark; }
+body { background: var(--pult); color: var(--pult-ink); font-family: var(--font-archivo), system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; }
+::selection { background: var(--red); color: var(--paper); }
 
-button, input { font: inherit; }
-button { transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease, transform 180ms ease, box-shadow 180ms ease; }
-button:focus-visible, input:focus-visible { outline: 3px solid rgb(8 127 120 / 0.28); outline-offset: 2px; }
-button:active:not(:disabled) { transform: scale(0.98); }
-.touch-target { min-height: 44px; min-width: 44px; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-card); box-shadow: var(--shadow-card); }
-@keyframes progress { 0% { transform: translateX(-100%); } 100% { transform: translateX(180%); } }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+
+/* Typografie */
+.wide { font-stretch: 125%; }
+.num { font-family: var(--font-plex-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
+.label { font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Páska: termopapír s vytrženým horním a dolním okrajem */
+.tape {
+  position: relative;
+  color-scheme: light;
+  background: var(--paper);
+  color: var(--ink);
+  padding: calc(var(--tooth) + 1.25rem) 1.25rem calc(var(--tooth) + 1.25rem);
+  -webkit-mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--tooth)) 51% repeat-x;
+  mask:
+    conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) bottom / calc(2 * var(--tooth)) 51% repeat-x,
+    conic-gradient(from 135deg at top, #0000, #000 1deg 89deg, #0000 90deg) top / calc(2 * var(--tooth)) 51% repeat-x;
+}
+@media (min-width: 640px) { .tape { padding-inline: 2rem; } }
+.tape ::selection { background: var(--ink); color: var(--paper); }
+.tape :focus-visible { outline-color: var(--ink); }
+
+/* Oddělovače z pomlček a teček, jak je tiskne pokladna */
+.rule-dash { height: 0; border: 0; border-top: 1.5px dashed var(--rule); margin: 1rem 0; }
+.rule-double { height: 4px; border: 0; border-top: 1.5px solid var(--ink); border-bottom: 1.5px solid var(--ink); margin: 1rem 0; }
+
+/* Řádek položky: název ..... cena */
+.leader { display: flex; align-items: baseline; gap: 0.5rem; }
+.leader > .fill { flex: 1; min-width: 1rem; border-bottom: 1.5px dotted var(--rule); transform: translateY(-0.3em); }
+
+/* Tlačítka */
+.btn-ink, .btn-line, .btn-paper {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
+  min-height: 48px; padding: 0 1.25rem;
+  font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 0.875rem; font-weight: 600;
+  letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+.btn-ink { background: var(--ink); color: var(--paper); border: 1.5px solid var(--ink); }
+.btn-ink:hover:not(:disabled) { background: #000; }
+/* Primární akce na pultu: papírový blok */
+.btn-paper { background: var(--paper); color: var(--ink); border: 1.5px solid var(--paper); }
+.btn-paper:hover:not(:disabled) { background: #fff; }
+.btn-line { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+.btn-line:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+.btn-ink:active:not(:disabled), .btn-line:active:not(:disabled) { transform: translateY(1px); }
+.btn-ink:disabled, .btn-line:disabled { opacity: 0.35; cursor: not-allowed; }
+/* Tlačítka na pultu (mimo pásku) */
+.on-pult.btn-line { color: var(--pult-ink); border-color: var(--pult-ink); }
+.on-pult.btn-line:hover:not(:disabled) { background: var(--pult-ink); color: var(--pult); }
+
+/* Štítek člověka: písmeno A, B, C; vybraný = inverzní tisk */
+.tag {
+  display: inline-flex; align-items: center; gap: 0.5rem;
+  min-height: 44px; padding: 0 0.75rem 0 0.375rem;
+  border: 1.5px solid var(--ink); background: transparent; color: var(--ink);
+  font-size: 0.875rem; font-weight: 600;
+  transition: background-color 100ms ease, color 100ms ease;
+}
+.tag > .letter {
+  display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem;
+  font-family: var(--font-plex-mono), ui-monospace, monospace; font-weight: 600; font-size: 0.8125rem;
+  border: 1.5px solid currentColor;
+}
+.tag[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.tag:hover:not([aria-pressed="true"]) { background: rgb(27 28 30 / 0.08); }
+
+/* Malé textové akce na pásce */
+.link-ink { font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 0.25rem; }
+.icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--ink-soft); }
+.icon-btn:hover { color: var(--ink); background: rgb(27 28 30 / 0.08); }
+
+/* Vstupy na pásce: podtržené pole jako formulář na papíře */
+.field { width: 100%; min-height: 44px; background: transparent; border: 0; border-bottom: 1.5px solid var(--ink); padding: 0.25rem 0; font-size: 1rem; color: var(--ink); }
+.field::placeholder { color: var(--ink-soft); }
+.field:focus { outline: none; border-bottom-color: var(--red); }
+
+/* Pohyb: páska vyjede z tiskárny, razítko dopadne, řádky se tisknou */
+@media (prefers-reduced-motion: no-preference) {
+  .print-in { animation: print-in 420ms cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+  .stamp-in { animation: stamp-in 260ms cubic-bezier(0.3, 1.4, 0.5, 1) 200ms both; }
+  .print-line { animation: print-line 1.6s steps(1, end) infinite; }
+}
+@keyframes print-in { from { clip-path: inset(0 0 100% 0); transform: translateY(-12px); } to { clip-path: inset(0 0 0 0); transform: none; } }
+@keyframes stamp-in { from { transform: rotate(-4deg) scale(1.2); opacity: 0; } to { transform: rotate(-4deg) scale(1); opacity: 1; } }
+@keyframes print-line { 0% { opacity: 0.25; } 50% { opacity: 1; } }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+  *, *::before, *::after { animation: none !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

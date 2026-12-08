@@ -9,7 +9,6 @@ export interface ReceiptItem {
 export interface Person {
   id: string;
   name: string;
-  color: string;
 }
 
 export interface ReceiptData {
@@ -24,10 +23,12 @@ export interface AnalysisResponse {
   success: boolean;
   data?: ReceiptData;
   error?: string;
+  code?: string;
 }
 
 export interface PersonSummary {
   person: Person;
+  index: number;
   items: {
     item: ReceiptItem;
     sharePrice: number;

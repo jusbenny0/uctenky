@@ -1,16 +1,10 @@
 "use client";
 
-import React, { useState } from "react";
-import {
-  CheckCircle2,
-  AlertTriangle,
-  RotateCcw,
-  Share2,
-  ArrowLeft,
-  Check,
-} from "lucide-react";
-import { ReceiptData, ReceiptItem, Person, PersonSummary } from "@/types/receipt";
-import { formatCurrency, getPersonColor } from "@/lib/utils";
+import { useState } from "react";
+import { ArrowLeft, Check, RotateCcw, Share2 } from "lucide-react";
+import type { Person, ReceiptData } from "@/types/receipt";
+import { cn, formatCurrency, personLabel, personLetter, summarize } from "@/lib/utils";
+import { StepFooter } from "./StepFooter";
 
 interface BillOverviewProps {
   receiptData: ReceiptData;
@@ -19,264 +13,105 @@ interface BillOverviewProps {
   onReset: () => void;
 }
 
-export const BillOverview: React.FC<BillOverviewProps> = ({
-  receiptData,
-  people,
-  onBackToAssign,
-  onReset,
-}) => {
+export function BillOverview({ receiptData, people, onBackToAssign, onReset }: BillOverviewProps) {
   const [copied, setCopied] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const { currency, total } = receiptData;
+  const { summaries, assigned, unassignedCount, difference, isMatch } = summarize(receiptData, people);
+  const store = receiptData.storeName || "Účtenka";
 
-  // Compute person summaries
-  const summaries: PersonSummary[] = people.map((person) => {
-    const personItems: { item: ReceiptItem; sharePrice: number; splitCount: number }[] = [];
-    let personTotal = 0;
-
-    receiptData.items.forEach((item) => {
-      if (item.assignedTo.includes(person.id)) {
-        const splitCount = item.assignedTo.length;
-        const sharePrice = item.price / splitCount;
-        personItems.push({
-          item,
-          sharePrice,
-          splitCount,
-        });
-        personTotal += sharePrice;
-      }
-    });
-
-    return {
-      person,
-      items: personItems,
-      total: Math.round(personTotal * 100) / 100,
-    };
-  });
-
-  const sumAssigned = summaries.reduce((acc, s) => acc + s.total, 0);
-  const receiptTotal = receiptData.total;
-  const difference = Math.round((receiptTotal - sumAssigned) * 100) / 100;
-  const isMatch = Math.abs(difference) <= 0.05;
-
-
-
-  const generateShareText = () => {
-    let text = `🧾 Rozpočítání nákupu: ${receiptData.storeName || "Účtenka"}\n`;
-    if (receiptData.date) {
-      text += `📅 Datum: ${receiptData.date}\n`;
-    }
-    text += `───────────────────\n\n`;
-
-    summaries.forEach((s) => {
-      text += `👤 ${s.person.name}: *${formatCurrency(s.total, receiptData.currency)}*\n`;
-      s.items.forEach((it) => {
-        const splitNote = it.splitCount > 1 ? ` (sdíleno ${it.splitCount}x)` : "";
-        text += `   • ${it.item.name}: ${formatCurrency(it.sharePrice, receiptData.currency)}${splitNote}\n`;
-      });
-      text += `\n`;
-    });
-
-    text += `───────────────────\n`;
-    text += `💰 Celkem rozděleno: ${formatCurrency(sumAssigned, receiptData.currency)}\n`;
-    text += `🧾 Celkem na účtence: ${formatCurrency(receiptTotal, receiptData.currency)}\n`;
-    if (!isMatch) {
-      text += `⚠️ Rozdíl: ${formatCurrency(difference, receiptData.currency)}\n`;
-    }
-
-    return text;
+  const shareText = () => {
+    const width = Math.max(...summaries.map((s) => personLabel(s.person.name, s.index).length), 8) + 2;
+    const lines = [
+      `${store}${receiptData.date ? `, ${receiptData.date}` : ""}`,
+      "",
+      ...summaries.map((s) => `${personLabel(s.person.name, s.index).padEnd(width)}${formatCurrency(s.total, currency)}`),
+      "",
+      `Celkem na účtence: ${formatCurrency(total, currency)}`,
+    ];
+    if (!isMatch) lines.push(`Nerozděleno: ${formatCurrency(difference, currency)}`);
+    return lines.join("\n");
   };
 
-  const handleShare = async () => {
-    const text = generateShareText();
-
-    // Mobile Web Share API (native WhatsApp / Messages picker)
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({
-          title: `Rozpočítání účtenky - ${receiptData.storeName || "Nákup"}`,
-          text: text,
-        });
-        return;
-      } catch {
-        // User cancelled or share failed, fallback to clipboard
-      }
+  const share = async () => {
+    const text = shareText();
+    if (navigator.share) {
+      try { await navigator.share({ title: `Vyúčtování: ${store}`, text }); return; } catch { /* zrušeno, zkusí se schránka */ }
     }
-
-    // Fallback: Copy to clipboard
-    if (typeof navigator !== "undefined" && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
-    }
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* schránka nedostupná */ }
   };
 
   return (
-    <div className="w-full space-y-4 pb-28">
-      {/* Total Verification Card */}
-      <div
-        className={`p-4 sm:p-5 rounded-[var(--radius-card)] border transition-all ${
-          isMatch
-            ? "bg-[var(--accent-soft)] border-[var(--line)] shadow-sm"
-            : "bg-amber-50/80 dark:bg-amber-950/30 border-amber-200 dark:border-amber-800 shadow-sm"
-        }`}
-      >
-        <div className="flex items-start gap-3">
-          <div
-            className={`w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0 ${
-              isMatch
-                ? "bg-[var(--accent)] text-white shadow-md shadow-emerald-600/20"
-                : "bg-amber-500 text-white shadow-md shadow-amber-500/20"
-            }`}
-          >
-            {isMatch ? (
-              <CheckCircle2 className="w-6 h-6" />
-            ) : (
-              <AlertTriangle className="w-6 h-6" />
-            )}
-          </div>
-          <div className="flex-1 min-w-0">
-            <h2 className="text-base font-black text-[var(--ink)] leading-tight">
-              {isMatch ? "Vše sedí na korunu přesně! 🎉" : "Pozor: částka nesedí"}
-            </h2>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-              {isMatch
-                ? "Součet položek přesně odpovídá celkové sumě na účtence."
-                : difference > 0
-                ? `Zbývá ještě přiřadit ${formatCurrency(difference, receiptData.currency)}.`
-                : `Rozděleno je o ${formatCurrency(Math.abs(difference), receiptData.currency)} více než na účtence.`}
-            </p>
+    <>
+      <section className="tape print-in" aria-labelledby="bill-title">
+        <header className="text-center">
+          <p className="label text-ink-soft">Vyúčtování</p>
+          <h2 id="bill-title" className="wide mt-1 text-2xl font-extrabold uppercase leading-tight sm:text-3xl">{store}</h2>
+          {receiptData.date && <p className="num mt-1 text-xs text-ink-soft">{receiptData.date}</p>}
+        </header>
 
-            <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-gray-200/60 dark:border-zinc-800/60 text-xs">
-              <span className="text-[var(--ink-muted)]">Účtenka: <strong>{formatCurrency(receiptTotal, receiptData.currency)}</strong></span>
-              <span className={isMatch ? "text-[var(--accent-strong)] font-bold" : "text-[var(--warning)] font-bold"}>
-                Rozděleno: {formatCurrency(sumAssigned, receiptData.currency)}
-              </span>
-            </div>
-          </div>
-        </div>
-      </div>
+        <hr className="rule-double" />
 
-      {/* People Overview Cards */}
-      <div className="space-y-3">
-        {summaries.map((summary, idx) => {
-          const colorInfo = getPersonColor(idx);
-
-          return (
-            <div
-              key={summary.person.id}
-              className="bg-[var(--surface)] rounded-2xl p-4 border border-[var(--line)] shadow-sm space-y-3"
-            >
-              {/* Header */}
-              <div className="flex items-center justify-between pb-2 border-b border-[var(--line)]">
-                <div className="flex items-center gap-2">
-                  <div
-                    className={`w-8 h-8 rounded-xl flex items-center justify-center font-bold text-xs ${colorInfo.badge}`}
-                  >
-                    {idx + 1}
-                  </div>
-                  <div>
-                    <h3 className="font-bold text-sm text-[var(--ink)]">
-                      {summary.person.name}
-                    </h3>
-                    <p className="text-[11px] text-[var(--ink-muted)]">
-                      {summary.items.length}{" "}
-                      {summary.items.length === 1 ? "položka" : "položek"}
-                    </p>
-                  </div>
-                </div>
-
-                <span className="text-lg font-black text-[var(--ink)]">
-                  {formatCurrency(summary.total, receiptData.currency)}
+        <ul className="space-y-6">
+          {summaries.map((s) => (
+            <li key={s.person.id}>
+              <div className="leader">
+                <span className="flex items-center gap-2.5">
+                  <span className="num grid h-7 w-7 place-items-center bg-ink text-xs font-semibold text-paper" aria-hidden="true">{personLetter(s.index)}</span>
+                  <span className="text-lg font-bold">{personLabel(s.person.name, s.index)}</span>
                 </span>
+                <span className="fill" />
+                <span className="num text-lg font-semibold">{formatCurrency(s.total, currency)}</span>
               </div>
+              {s.items.length === 0 ? (
+                <p className="num mt-1 pl-[2.375rem] text-xs text-ink-soft">nic nepřiřazeno</p>
+              ) : (
+                <ul className="num mt-1.5 space-y-0.5 pl-[2.375rem] text-xs text-ink-soft">
+                  {s.items.map(({ item, sharePrice, splitCount }) => (
+                    <li key={item.id} className="leader">
+                      <span className="min-w-0 truncate">{item.name}</span>
+                      {splitCount > 1 && <span className="shrink-0">1/{splitCount}</span>}
+                      <span className="fill" />
+                      <span className="shrink-0">{formatCurrency(sharePrice, currency)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </li>
+          ))}
+        </ul>
 
-              {/* Items List */}
-              <div className="space-y-1.5">
-                {summary.items.length === 0 ? (
-                  <p className="text-xs text-[var(--ink-muted)] italic py-1">
-                    Žádná přiřazená položka.
-                  </p>
-                ) : (
-                  summary.items.map(({ item, sharePrice, splitCount }) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between text-xs py-0.5 text-[var(--ink)]"
-                    >
-                      <div className="flex items-center gap-1.5 truncate pr-2">
-                        <span className="truncate">{item.name}</span>
-                        {splitCount > 1 && (
-                          <span className="text-[9px] px-1 py-0.2 rounded bg-blue-50 dark:bg-blue-950/60 text-[var(--accent)] font-bold flex-shrink-0">
-                            1/{splitCount}
-                          </span>
-                        )}
-                      </div>
-                      <span className="font-semibold text-[var(--ink)] flex-shrink-0">
-                        {formatCurrency(sharePrice, receiptData.currency)}
-                      </span>
-                    </div>
-                  ))
-                )}
-              </div>
+        <hr className="rule-dash mt-6" />
 
-              {/* Progress bar */}
-              <div className="pt-1">
-                <div className="w-full h-1.5 bg-[var(--surface-muted)] rounded-full overflow-hidden">
-                  <div
-                    className={`h-full ${colorInfo.badge} rounded-full transition-all duration-500`}
-                    style={{
-                      width: `${
-                        receiptTotal > 0
-                          ? Math.min(100, Math.round((summary.total / receiptTotal) * 100))
-                          : 0
-                      }%`,
-                    }}
-                  />
-                </div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+        <dl className="num space-y-1 text-sm">
+          <div className="leader"><dt>Rozděleno</dt><span className="fill" /><dd>{formatCurrency(assigned, currency)}</dd></div>
+          <div className="leader font-semibold"><dt>Na účtence</dt><span className="fill" /><dd>{formatCurrency(total, currency)}</dd></div>
+          {!isMatch && (
+            <div className="leader text-red"><dt>{difference > 0 ? "Chybí rozdělit" : "Rozděleno navíc"}</dt><span className="fill" /><dd>{formatCurrency(Math.abs(difference), currency)}</dd></div>
+          )}
+        </dl>
 
-      {/* Sticky Mobile Share Bar */}
-      <div className="fixed bottom-0 left-0 right-0 p-3 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)] z-40 shadow-lg">
-        <div className="max-w-md mx-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onBackToAssign}
-            className="p-3.5 rounded-2xl bg-[var(--surface-muted)] text-[var(--ink)] active:bg-gray-200 touch-manipulation"
-            title="Upravit položky"
+        <div className="mt-6 flex justify-center">
+          <p
+            role="status"
+            className={cn("stamp-in label inline-block -rotate-[4deg] border-[2.5px] px-4 py-2 text-base font-semibold", isMatch ? "border-ink text-ink" : "border-red text-red")}
           >
-            <ArrowLeft className="w-5 h-5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={handleShare}
-            className="flex-1 flex items-center justify-center gap-2 py-4 px-4 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-strong)] active:bg-[var(--accent-strong)] text-white font-bold text-sm sm:text-base shadow-lg shadow-[var(--accent)]/20 active:scale-[0.98] transition-all touch-manipulation"
-          >
-            {copied ? (
-              <>
-                <Check className="w-5 h-5" />
-                <span>Zkopírováno do schránky!</span>
-              </>
-            ) : (
-              <>
-                <Share2 className="w-5 h-5" />
-                <span>Sdílet (WhatsApp / SMS)</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={onReset}
-            className="p-3.5 rounded-2xl bg-[var(--surface-muted)] text-[var(--ink)] active:bg-gray-200 touch-manipulation"
-            title="Nový nákup"
-          >
-            <RotateCcw className="w-5 h-5" />
-          </button>
+            {isMatch ? "Souhlasí na korunu" : unassignedCount > 0 ? `Nesedí: ${unassignedCount} bez majitele` : "Nesedí s účtenkou"}
+          </p>
         </div>
-      </div>
-    </div>
+      </section>
+
+      <StepFooter>
+        <button type="button" onClick={onBackToAssign} className="btn-line on-pult px-3.5" aria-label="Zpět k položkám"><ArrowLeft className="h-4 w-4" strokeWidth={2} /></button>
+        <button type="button" onClick={share} className="btn-paper flex-1">
+          {copied ? <><Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Zkopírováno</> : <><Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Poslat partě</>}
+        </button>
+        {confirmReset ? (
+          <button type="button" onClick={onReset} onBlur={() => setConfirmReset(false)} className="btn-line on-pult !border-red !text-red" autoFocus>Smazat?</button>
+        ) : (
+          <button type="button" onClick={() => setConfirmReset(true)} className="btn-line on-pult px-3.5" aria-label="Nový nákup"><RotateCcw className="h-4 w-4" strokeWidth={2} /></button>
+        )}
+      </StepFooter>
+    </>
   );
-};
+}
