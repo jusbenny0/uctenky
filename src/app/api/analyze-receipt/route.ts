@@ -4,55 +4,91 @@ import { ReceiptData, ReceiptItem } from "@/types/receipt";
 
 export const maxDuration = 60; // Allow enough time for vision inference
 
+const MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB
+const MAX_API_KEY_LENGTH = 200;
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+]);
+
 export async function POST(req: NextRequest) {
   try {
-    const requestApiKey = req.headers.get("x-gemini-api-key")?.trim();
+    const rawApiKeyHeader = req.headers.get("x-gemini-api-key");
+    const requestApiKey = rawApiKeyHeader?.trim();
+
+    if (requestApiKey && requestApiKey.length > MAX_API_KEY_LENGTH) {
+      return NextResponse.json(
+        { success: false, error: "Neplatný formát API klíče." },
+        { status: 400 }
+      );
+    }
+
     const apiKey = requestApiKey || process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
         {
           success: false,
-          error: "API klíč pro Gemini (GEMINI_API_KEY) není nakonfigurován v .env.local",
+          code: "missing_key",
+          error: "Chybí API klíč pro Gemini. Zadejte vlastní klíč pro pokračování.",
         },
-        { status: 500 }
+        { status: 401 }
       );
     }
-
-    let mimeType = "image/jpeg";
-    let base64Data = "";
 
     const contentType = req.headers.get("content-type") || "";
 
-    if (contentType.includes("multipart/form-data")) {
-      const formData = await req.formData();
-      const file = formData.get("receipt") as File | null;
-
-      if (!file) {
-        return NextResponse.json(
-          { success: false, error: "Nebyl nahrán žádný soubor s účtenkou." },
-          { status: 400 }
-        );
-      }
-
-      mimeType = file.type || "image/jpeg";
-      const arrayBuffer = await file.arrayBuffer();
-      base64Data = Buffer.from(arrayBuffer).toString("base64");
-    } else if (contentType.includes("application/json")) {
-      const body = await req.json();
-      if (!body.image) {
-        return NextResponse.json(
-          { success: false, error: "Chybí data obrázku (base64)." },
-          { status: 400 }
-        );
-      }
-      base64Data = body.image.replace(/^data:image\/[a-z]+;base64,/, "");
-      mimeType = body.mimeType || "image/jpeg";
-    } else {
+    if (!contentType.includes("multipart/form-data")) {
       return NextResponse.json(
-        { success: false, error: "Nepodporovaný typ obsahu (použijte multipart/form-data nebo JSON)." },
+        { success: false, error: "Nepodporovaný typ obsahu (použijte multipart/form-data)." },
         { status: 400 }
       );
     }
+
+    // Reject oversized requests early, before buffering the body.
+    const contentLengthHeader = req.headers.get("content-length");
+    if (contentLengthHeader) {
+      const contentLength = Number(contentLengthHeader);
+      if (!Number.isNaN(contentLength) && contentLength > MAX_FILE_SIZE_BYTES + 64 * 1024) {
+        return NextResponse.json(
+          { success: false, error: "Soubor je příliš velký. Maximální velikost je 8 MB." },
+          { status: 413 }
+        );
+      }
+    }
+
+    const formData = await req.formData();
+    const file = formData.get("receipt") as File | null;
+
+    if (!file) {
+      return NextResponse.json(
+        { success: false, error: "Nebyl nahrán žádný soubor s účtenkou." },
+        { status: 400 }
+      );
+    }
+
+    if (file.size > MAX_FILE_SIZE_BYTES) {
+      return NextResponse.json(
+        { success: false, error: "Soubor je příliš velký. Maximální velikost je 8 MB." },
+        { status: 413 }
+      );
+    }
+
+    const mimeType = file.type || "";
+    if (!ALLOWED_MIME_TYPES.has(mimeType)) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: "Nepodporovaný formát obrázku. Použijte JPEG, PNG, WEBP, HEIC nebo HEIF.",
+        },
+        { status: 415 }
+      );
+    }
+
+    const arrayBuffer = await file.arrayBuffer();
+    const base64Data = Buffer.from(arrayBuffer).toString("base64");
 
     const genAI = new GoogleGenerativeAI(apiKey);
 
@@ -168,14 +204,14 @@ Vrať VÝHRADNĚ platný JSON v této struktuře:
       data: parsedResult,
     });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Neznámá chyba při zpracování účtenky";
+    // Detail jde jen do serverového logu, uživateli se nevrací surová chyba SDK (může obsahovat citlivé údaje).
     console.error("Chyba při analýze účtenky:", error);
     return NextResponse.json(
       {
         success: false,
-        error: `Chyba při analýze: ${message}`,
+        error: "Analýza účtenky se nezdařila. Zkuste to prosím znovu za chvíli.",
       },
-      { status: 500 }
+      { status: 502 }
     );
   }
 }
