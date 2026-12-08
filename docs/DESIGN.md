@@ -80,7 +80,7 @@ Pohyb (střídmě, jen kde nese obsah)
 - `prefers-reduced-motion`: vše bez animace, finální stavy.
 
 Copy
-- Česky, věcně, bez emoji a bez pomlček „—“. Výchozí jména lidí prázdná s placeholderem „Jméno“, štítek A/B/C funguje i bez jména.
+- Česky, věcně, bez emoji a bez dlouhých pomlček. Jména lidí jsou nepovinná: prázdné pole ukazuje „Osoba A“ a štítek s písmenem funguje i bez jména.
 - Sdílený text je čistý text bez emoji, sloupce zarovnané mezerami.
 
 ## 4. Co se vědomě nedělá
