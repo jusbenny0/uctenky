@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { X } from "lucide-react";
+import { ExternalLink, X } from "lucide-react";
 import type { Person, ReceiptData, ReceiptItem } from "@/types/receipt";
 import { STEPS, StepIndicator, type Step } from "@/components/StepIndicator";
 import { ReceiptUploader } from "@/components/ReceiptUploader";
@@ -12,6 +12,8 @@ import { formatCurrency, personLabel, personLetter, summarize } from "@/lib/util
 
 const KEY_STORAGE = "gemini_api_key";
 const initialPeople = (): Person[] => [0, 1].map(() => ({ id: `person-${crypto.randomUUID()}`, name: "" }));
+
+type KeyHandlers = { onSaved?: (key: string) => void; onCancel?: () => void };
 
 function Sheet({ title, onClose, children, labelledBy }: { title: string; onClose: () => void; children: React.ReactNode; labelledBy: string }) {
   useEffect(() => {
@@ -32,16 +34,28 @@ function Sheet({ title, onClose, children, labelledBy }: { title: string; onClos
   );
 }
 
-function ApiKeyDialog({ value, onClose, onSave, onRemove }: { value: string; onClose: () => void; onSave: (key: string) => void; onRemove: () => void }) {
+function ApiKeyDialog({ value, reason, onClose, onSave, onRemove }: { value: string; reason: string | null; onClose: () => void; onSave: (key: string) => void; onRemove: () => void }) {
   const [draft, setDraft] = useState(value);
   const inputRef = useRef<HTMLInputElement>(null);
   useEffect(() => { inputRef.current?.focus(); }, []);
   return (
     <Sheet title="Gemini API klíč" onClose={onClose} labelledBy="key-title">
-      <p className="mt-2 text-sm text-ink-soft">
-        Když server nemá vlastní klíč, použije se váš. Zdarma ho vydá{" "}
-        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="underline underline-offset-2">Google AI Studio</a>.
-      </p>
+      {reason && (
+        <p className="mt-2 border-l-[3px] border-red pl-3 text-sm">{reason}</p>
+      )}
+      <a
+        href="https://aistudio.google.com/app/apikey"
+        target="_blank"
+        rel="noreferrer"
+        className="btn-line mt-5 w-full"
+      >
+        Získat klíč v Google AI Studio <ExternalLink className="h-4 w-4" strokeWidth={2} aria-hidden="true" />
+      </a>
+      <ol className="mt-5 space-y-2 text-sm text-ink-soft">
+        <li className="flex gap-3"><span className="num font-semibold text-ink">1.</span> Přihlaste se Google účtem a klikněte na Create API key.</li>
+        <li className="flex gap-3"><span className="num font-semibold text-ink">2.</span> Klíč zkopírujte.</li>
+        <li className="flex gap-3"><span className="num font-semibold text-ink">3.</span> Vložte ho sem a uložte, účtenka se přečte sama.</li>
+      </ol>
       <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) onSave(draft.trim()); }} className="mt-5">
         <label htmlFor="gemini-key" className="label text-ink-soft">Klíč</label>
         <input ref={inputRef} id="gemini-key" type="password" value={draft} onChange={(e) => setDraft(e.target.value)} autoComplete="off" spellCheck={false} className="field num" />
@@ -63,15 +77,54 @@ export default function Home() {
   const [isLoading, setIsLoading] = useState(false);
   const [apiKey, setApiKey] = useState("");
   const [showKey, setShowKey] = useState(false);
+  const [keyReason, setKeyReason] = useState<string | null>(null);
+  const [serverKey, setServerKey] = useState<boolean | undefined>(undefined);
   const [people, setPeople] = useState<Person[]>(initialPeople);
+  const pendingKeyRef = useRef<KeyHandlers | null>(null);
 
   // Klíč žije jen v localStorage, načte se až v prohlížeči.
   // eslint-disable-next-line react-hooks/set-state-in-effect
   useEffect(() => { setApiKey(window.localStorage.getItem(KEY_STORAGE) || ""); }, []);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [step]);
+  useEffect(() => {
+    let active = true;
+    fetch("/api/analyze-receipt")
+      .then((res) => (res.ok ? res.json() : Promise.reject()))
+      .then((json) => { if (active) setServerKey(Boolean(json.serverKey)); })
+      .catch(() => { if (active) setServerKey(false); });
+    return () => { active = false; };
+  }, []);
 
-  const saveKey = (key: string) => { window.localStorage.setItem(KEY_STORAGE, key); setApiKey(key); setShowKey(false); };
-  const removeKey = () => { window.localStorage.removeItem(KEY_STORAGE); setApiKey(""); setShowKey(false); };
+  // Otevře panel klíče. `handlers.onSaved` pokračuje v přerušené akci s novým klíčem,
+  // `handlers.onCancel` se zavolá, když se panel zavře bez uložení.
+  const requestKey = (reason: string | null, handlers?: KeyHandlers) => {
+    pendingKeyRef.current = handlers ?? null;
+    setKeyReason(reason);
+    setShowKey(true);
+  };
+  const closeKey = () => {
+    setShowKey(false);
+    setKeyReason(null);
+    const pending = pendingKeyRef.current;
+    pendingKeyRef.current = null;
+    pending?.onCancel?.();
+  };
+  const saveKey = (key: string) => {
+    window.localStorage.setItem(KEY_STORAGE, key);
+    setApiKey(key);
+    setShowKey(false);
+    setKeyReason(null);
+    const pending = pendingKeyRef.current;
+    pendingKeyRef.current = null;
+    pending?.onSaved?.(key);
+  };
+  const removeKey = () => {
+    window.localStorage.removeItem(KEY_STORAGE);
+    setApiKey("");
+    setShowKey(false);
+    setKeyReason(null);
+    pendingKeyRef.current = null;
+  };
   const onAnalysis = (data: ReceiptData, url?: string) => { setReceipt(data); setPreview(url || null); setStep("people"); };
   const onPeople = (next: Person[]) => {
     setPeople(next);
@@ -124,7 +177,7 @@ export default function Home() {
 
         <p className="num mt-auto hidden pt-12 text-xs text-pult-muted lg:block">
           Čtení účtenek: Google Gemini.{" "}
-          <button type="button" onClick={() => setShowKey(true)} className="underline underline-offset-4 hover:text-pult-ink">{apiKey ? "Vlastní klíč" : "Zadat vlastní klíč"}</button>
+          <button type="button" onClick={() => requestKey(null)} className="underline underline-offset-4 hover:text-pult-ink">{apiKey ? "Vlastní klíč" : "Zadat vlastní klíč"}</button>
         </p>
       </aside>
 
@@ -135,7 +188,7 @@ export default function Home() {
         )}
         {step === "upload" && (
           <section className="tape print-in">
-            <ReceiptUploader onAnalysisComplete={onAnalysis} isLoading={isLoading} setIsLoading={setIsLoading} apiKey={apiKey} onRequestApiKey={() => setShowKey(true)} />
+            <ReceiptUploader onAnalysisComplete={onAnalysis} isLoading={isLoading} setIsLoading={setIsLoading} apiKey={apiKey} serverKey={serverKey} onRequestApiKey={requestKey} />
           </section>
         )}
         {step === "people" && receipt && <PeopleManager people={people} onUpdatePeople={onPeople} onContinue={() => setStep("assign")} />}
@@ -145,7 +198,7 @@ export default function Home() {
         {step === "overview" && receipt && <BillOverview receiptData={receipt} people={people} onBackToAssign={() => setStep("assign")} onReset={reset} />}
       </main>
 
-      {showKey && <ApiKeyDialog value={apiKey} onClose={() => setShowKey(false)} onSave={saveKey} onRemove={removeKey} />}
+      {showKey && <ApiKeyDialog value={apiKey} reason={keyReason} onClose={closeKey} onSave={saveKey} onRemove={removeKey} />}
       {showPhoto && preview && (
         <Sheet title="Fotka účtenky" onClose={() => setShowPhoto(false)} labelledBy="photo-title">
           {/* eslint-disable-next-line @next/next/no-img-element */}

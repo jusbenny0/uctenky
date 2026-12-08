@@ -10,7 +10,8 @@ interface ReceiptUploaderProps {
   isLoading: boolean;
   setIsLoading: (loading: boolean) => void;
   apiKey: string;
-  onRequestApiKey: () => void;
+  serverKey: boolean | undefined;
+  onRequestApiKey: (reason: string | null, handlers?: { onSaved?: (key: string) => void; onCancel?: () => void }) => void;
 }
 
 const MAX_BYTES = 8 * 1024 * 1024;
@@ -30,16 +31,19 @@ const DEMO: ReceiptData = {
   ],
 };
 
-export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, apiKey, onRequestApiKey }: ReceiptUploaderProps) {
+export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, apiKey, serverKey, onRequestApiKey }: ReceiptUploaderProps) {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
+  const pendingFileRef = useRef<File | null>(null);
+  const [hasPendingFile, setHasPendingFile] = useState(false);
 
-  const processFile = async (file: File) => {
+  const processFile = async (file: File, keyOverride?: string) => {
     if (!file.type.startsWith("image/")) { setError("Tohle není obrázek. Vyfoťte účtenku nebo vyberte JPEG, PNG či HEIC."); return; }
     if (file.size > MAX_BYTES) { setError("Fotka má víc než 8 MB. Zmenšete ji nebo vyfoťte znovu."); return; }
+    const activeKey = keyOverride ?? apiKey;
     setError(null);
     setIsLoading(true);
     setStatus("Odesílám fotku");
@@ -48,10 +52,24 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
       const body = new FormData();
       body.append("receipt", file);
       setStatus("Gemini čte položky a ceny");
-      const response = await fetch("/api/analyze-receipt", { method: "POST", headers: apiKey ? { "x-gemini-api-key": apiKey } : {}, body });
+      const response = await fetch("/api/analyze-receipt", { method: "POST", headers: activeKey ? { "x-gemini-api-key": activeKey } : {}, body });
       const result: AnalysisResponse = await response.json();
-      if (result.code === "missing_key") { URL.revokeObjectURL(preview); setError("Server nemá vlastní klíč. Zadejte svůj Gemini API klíč a zkuste to znovu."); onRequestApiKey(); return; }
+      if (result.code === "missing_key") {
+        URL.revokeObjectURL(preview);
+        pendingFileRef.current = file;
+        setHasPendingFile(true);
+        onRequestApiKey(
+          "Na čtení účtenky je potřeba Gemini klíč. Fotka zůstává, po uložení se přečte.",
+          {
+            onSaved: (key) => { pendingFileRef.current = null; setHasPendingFile(false); processFile(file, key); },
+            onCancel: () => { setError("Bez klíče se účtenka nepřečte."); },
+          }
+        );
+        return;
+      }
       if (!response.ok || !result.success || !result.data) throw new Error(result.error || "Účtenku se nepodařilo přečíst.");
+      pendingFileRef.current = null;
+      setHasPendingFile(false);
       onAnalysisComplete(result.data, preview);
     } catch (err: unknown) {
       URL.revokeObjectURL(preview);
@@ -66,6 +84,26 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
     const file = event.target.files?.[0];
     if (file) processFile(file);
     event.target.value = "";
+  };
+
+  const retryWithKey = () => {
+    const file = pendingFileRef.current;
+    if (!file) return;
+    onRequestApiKey(
+      "Na čtení účtenky je potřeba Gemini klíč. Fotka zůstává, po uložení se přečte.",
+      {
+        onSaved: (key) => { pendingFileRef.current = null; processFile(file, key); },
+        onCancel: () => { setError("Bez klíče se účtenka nepřečte."); },
+      }
+    );
+  };
+
+  const openPicker = (ref: React.RefObject<HTMLInputElement | null>) => {
+    if (!apiKey && serverKey === false) {
+      onRequestApiKey(null, { onSaved: () => ref.current?.click() });
+      return;
+    }
+    ref.current?.click();
   };
 
   if (isLoading) {
@@ -104,10 +142,10 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
       </p>
 
       <div className="mt-7 grid gap-2 sm:grid-cols-2">
-        <button type="button" onClick={() => cameraInputRef.current?.click()} className="btn-ink">
+        <button type="button" onClick={() => openPicker(cameraInputRef)} className="btn-ink">
           <Camera className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Vyfotit
         </button>
-        <button type="button" onClick={() => fileInputRef.current?.click()} className="btn-line">
+        <button type="button" onClick={() => openPicker(fileInputRef)} className="btn-line">
           <ImagePlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Vybrat soubor
         </button>
       </div>
@@ -117,6 +155,9 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
         <div role="alert" className="mt-6 border-l-[3px] border-red pl-3">
           <p className="label text-red">Nepřečteno</p>
           <p className="mt-1 text-sm">{error}</p>
+          {hasPendingFile && (
+            <button type="button" onClick={retryWithKey} className="btn-line mt-3">Zadat klíč</button>
+          )}
         </div>
       )}
 
@@ -132,7 +173,7 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
       <div className="leader">
         <span className="text-sm">Gemini klíč</span>
         <span className="fill" />
-        <button type="button" onClick={onRequestApiKey} className="link-ink shrink-0 text-ink-soft">
+        <button type="button" onClick={() => onRequestApiKey(null)} className="link-ink shrink-0 text-ink-soft">
           {apiKey ? "vlastní, změnit" : "serverový, zadat vlastní"}
         </button>
       </div>

@@ -14,6 +14,10 @@ const ALLOWED_MIME_TYPES = new Set([
   "image/heif",
 ]);
 
+export async function GET() {
+  return NextResponse.json({ serverKey: Boolean(process.env.GEMINI_API_KEY) });
+}
+
 export async function POST(req: NextRequest) {
   try {
     const rawApiKeyHeader = req.headers.get("x-gemini-api-key");
