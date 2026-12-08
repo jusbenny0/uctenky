@@ -6,7 +6,8 @@ export const maxDuration = 60; // Allow enough time for vision inference
 
 export async function POST(req: NextRequest) {
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const requestApiKey = req.headers.get("x-gemini-api-key")?.trim();
+    const apiKey = requestApiKey || process.env.GEMINI_API_KEY;
     if (!apiKey) {
       return NextResponse.json(
         {

@@ -68,7 +68,7 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
 
   const handleAddNewItem = () => {
     const newItem: ReceiptItem = {
-      id: `item-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      id: `item-${crypto.randomUUID()}`,
       name: "Spropitné / Jiné",
       price: 50,
       quantity: 1,
@@ -117,7 +117,7 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
   return (
     <div className="w-full space-y-3 pb-28">
       {/* Mobile Top Controls & Filter Bar */}
-      <div className="bg-white dark:bg-zinc-900 rounded-2xl p-3.5 border border-gray-200/80 dark:border-zinc-800 shadow-sm space-y-3">
+      <div className="bg-[var(--surface)] rounded-2xl p-3.5 border border-[var(--line)] shadow-sm space-y-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 overflow-x-auto py-0.5 no-scrollbar flex-1">
             <button
@@ -125,8 +125,8 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
               onClick={() => setFilter("all")}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap touch-manipulation ${
                 filter === "all"
-                  ? "bg-blue-600 text-white shadow-sm"
-                  : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400"
+                  ? "bg-[var(--accent)] text-white shadow-sm"
+                  : "bg-[var(--surface-muted)] text-[var(--ink-muted)]"
               }`}
             >
               Vše ({items.length})
@@ -137,7 +137,7 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap touch-manipulation ${
                 filter === "unassigned"
                   ? "bg-amber-500 text-white shadow-sm"
-                  : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400"
+                  : "bg-[var(--surface-muted)] text-[var(--ink-muted)]"
               }`}
             >
               Nerozdělené ({unassignedCount})
@@ -147,8 +147,8 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
               onClick={() => setFilter("assigned")}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap touch-manipulation ${
                 filter === "assigned"
-                  ? "bg-emerald-600 text-white shadow-sm"
-                  : "bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-400"
+                  ? "bg-[var(--accent)] text-white shadow-sm"
+                  : "bg-[var(--surface-muted)] text-[var(--ink-muted)]"
               }`}
             >
               Rozdělené ({assignedCount})
@@ -158,14 +158,14 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
           <button
             type="button"
             onClick={handleAddNewItem}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-950/50 rounded-xl border border-blue-200 dark:border-blue-900 flex-shrink-0 touch-manipulation"
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[var(--accent)] bg-[var(--accent-soft)] rounded-xl border border-[var(--line-strong)] flex-shrink-0 touch-manipulation"
           >
             <Plus className="w-3.5 h-3.5" />
             <span>Přidat</span>
           </button>
         </div>
 
-        <p className="text-[11px] text-gray-400 dark:text-zinc-500 px-0.5">
+        <p className="text-[11px] text-[var(--ink-muted)] px-0.5">
           💡 Klepnutím na jméno přiřadíte položku. Pokud vyberete více lidí, částka se automaticky rozdělí.
         </p>
       </div>
@@ -173,8 +173,8 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
       {/* Items List */}
       <div className="space-y-2.5">
         {filteredItems.length === 0 ? (
-          <div className="text-center py-10 bg-white dark:bg-zinc-900 rounded-3xl border border-gray-200 dark:border-zinc-800 p-4">
-            <p className="text-xs text-gray-400">Žádné položky v tomto filtru.</p>
+          <div className="text-center py-10 bg-[var(--surface)] rounded-[var(--radius-card)] border border-[var(--line)] p-4">
+            <p className="text-xs text-[var(--ink-muted)]">Žádné položky v tomto filtru.</p>
           </div>
         ) : (
           filteredItems.map((item) => {
@@ -188,8 +188,8 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
                 key={item.id}
                 className={`p-3.5 sm:p-4 rounded-2xl border transition-all ${
                   isAssigned
-                    ? "bg-white dark:bg-zinc-900 border-gray-200/90 dark:border-zinc-800 shadow-sm"
-                    : "bg-amber-50/50 dark:bg-amber-950/20 border-amber-200/90 dark:border-amber-900/40"
+                    ? "bg-[var(--surface)] border-gray-200/90 dark:border-zinc-800 shadow-sm"
+                    : "bg-[var(--warning-soft)] border-[#e8c48f]"
                 }`}
               >
                 {/* Header: Name + Price */}
@@ -201,7 +201,7 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
                           type="text"
                           value={editName}
                           onChange={(e) => setEditName(e.target.value)}
-                          className="w-full px-2.5 py-1.5 text-base rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-zinc-100 font-semibold"
+                          className="w-full px-2.5 py-1.5 text-base rounded-xl border border-[var(--line-strong)] bg-white dark:bg-zinc-800 text-[var(--ink)] font-semibold"
                           placeholder="Název položky"
                         />
                         <div className="flex items-center gap-2">
@@ -210,14 +210,14 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
                             step="0.1"
                             value={editPrice}
                             onChange={(e) => setEditPrice(e.target.value)}
-                            className="w-28 px-2.5 py-1.5 text-base rounded-xl border border-gray-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-gray-900 dark:text-zinc-100 font-semibold"
+                            className="w-28 px-2.5 py-1.5 text-base rounded-xl border border-[var(--line-strong)] bg-white dark:bg-zinc-800 text-[var(--ink)] font-semibold"
                             placeholder="Cena"
                           />
-                          <span className="text-xs text-gray-500 font-bold">{currency}</span>
+                          <span className="text-xs text-[var(--ink-muted)] font-bold">{currency}</span>
                           <button
                             type="button"
                             onClick={() => saveEditing(item.id)}
-                            className="ml-auto px-3 py-1.5 rounded-xl bg-blue-600 text-white text-xs font-bold"
+                            className="ml-auto px-3 py-1.5 rounded-xl bg-[var(--accent)] text-white text-xs font-bold"
                           >
                             Uložit
                           </button>
@@ -226,18 +226,18 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
                     ) : (
                       <div>
                         <div className="flex items-center gap-1.5">
-                          <span className="font-bold text-gray-900 dark:text-zinc-100 text-sm sm:text-base leading-tight">
+                          <span className="font-bold text-[var(--ink)] text-sm sm:text-base leading-tight">
                             {item.name}
                           </span>
                           {item.quantity > 1 && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-gray-100 dark:bg-zinc-800 text-gray-600 dark:text-zinc-300 font-bold">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-[var(--surface-muted)] text-gray-600 dark:text-zinc-300 font-bold">
                               {item.quantity}x
                             </span>
                           )}
                         </div>
 
                         {splitCount > 1 && (
-                          <p className="text-[11px] text-blue-600 dark:text-blue-400 font-bold mt-0.5">
+                          <p className="text-[11px] text-[var(--accent)] font-bold mt-0.5">
                             Rozděleno ({splitCount}x): {formatCurrency(splitPrice, currency)} / os.
                           </p>
                         )}
@@ -247,7 +247,7 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
 
                   {/* Price & Edit actions */}
                   <div className="text-right flex flex-col items-end flex-shrink-0">
-                    <span className="font-black text-gray-900 dark:text-zinc-100 text-base">
+                    <span className="font-black text-[var(--ink)] text-base">
                       {formatCurrency(item.price, currency)}
                     </span>
                     {!isEditing && (
@@ -255,14 +255,14 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
                         <button
                           type="button"
                           onClick={() => startEditing(item)}
-                          className="text-gray-400 hover:text-blue-600 p-1 rounded-lg"
+                          className="text-[var(--ink-muted)] hover:text-blue-600 p-1 rounded-lg"
                         >
                           <Edit2 className="w-3 h-3" />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDeleteItem(item.id)}
-                          className="text-gray-400 hover:text-red-500 p-1 rounded-lg"
+                          className="text-[var(--ink-muted)] hover:text-red-500 p-1 rounded-lg"
                         >
                           <Trash2 className="w-3 h-3" />
                         </button>
@@ -272,7 +272,7 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
                 </div>
 
                 {/* People selection chips (Thumb-optimized mobile tap targets) */}
-                <div className="mt-2.5 pt-2.5 border-t border-gray-100 dark:border-zinc-800/80">
+                <div className="mt-2.5 pt-2.5 border-t border-[var(--line)]/80">
                   <div className="flex flex-wrap gap-1.5 items-center">
                     {people.map((person, pIdx) => {
                       const isSelected = item.assignedTo.includes(person.id);
@@ -285,8 +285,8 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
                           onClick={() => toggleAssignPerson(item.id, person.id)}
                           className={`inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-bold transition-all active:scale-95 touch-manipulation ${
                             isSelected
-                              ? `${colorInfo.activeBtn} shadow-sm ring-2 ring-offset-1 ring-blue-500/20`
-                              : "bg-gray-100 dark:bg-zinc-800 text-gray-700 dark:text-zinc-300 active:bg-gray-200"
+                              ? `${colorInfo.activeBtn} shadow-sm ring-2 ring-offset-1 ring-[var(--accent)]/20`
+                              : "bg-[var(--surface-muted)] text-[var(--ink)] active:bg-gray-200"
                           }`}
                         >
                           {isSelected ? (
@@ -304,7 +304,7 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
                       <button
                         type="button"
                         onClick={() => assignToAll(item.id)}
-                        className="text-gray-500 hover:text-blue-600 font-semibold px-1.5 py-1 rounded touch-manipulation"
+                        className="text-[var(--ink-muted)] hover:text-blue-600 font-semibold px-1.5 py-1 rounded touch-manipulation"
                       >
                         Všichni
                       </button>
@@ -327,21 +327,21 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
       </div>
 
       {/* Sticky Bottom Floating Bar (Thumb-accessible everywhere) */}
-      <div className="fixed bottom-0 left-0 right-0 p-3 bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md border-t border-gray-200 dark:border-zinc-800 z-40 shadow-lg">
+      <div className="fixed bottom-0 left-0 right-0 p-3 bg-[var(--surface)]/95 backdrop-blur-md border-t border-[var(--line)] z-40 shadow-lg">
         <div className="max-w-md mx-auto flex items-center justify-between gap-3">
           <div className="leading-tight">
-            <p className="text-[11px] text-gray-500 dark:text-zinc-400">
+            <p className="text-[11px] text-[var(--ink-muted)]">
               {unassignedCount === 0 ? (
-                <span className="text-emerald-600 font-bold flex items-center gap-1">
+                <span className="text-[var(--accent)] font-bold flex items-center gap-1">
                   <CheckCheck className="w-3.5 h-3.5" /> Vše rozděleno
                 </span>
               ) : (
-                <span className="text-amber-600 font-bold flex items-center gap-1">
+                <span className="text-[var(--warning)] font-bold flex items-center gap-1">
                   <AlertCircle className="w-3.5 h-3.5" /> Zbývá {unassignedCount} {unassignedCount === 1 ? "položka" : "položky"}
                 </span>
               )}
             </p>
-            <p className="text-xs font-black text-gray-900 dark:text-zinc-100">
+            <p className="text-xs font-black text-[var(--ink)]">
               {formatCurrency(assignedSum, currency)} / {formatCurrency(receiptTotal, currency)}
             </p>
           </div>
@@ -349,7 +349,7 @@ export const ItemAssigner: React.FC<ItemAssignerProps> = ({
           <button
             type="button"
             onClick={onContinue}
-            className="flex items-center gap-2 py-3.5 px-5 rounded-2xl bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white font-bold text-sm shadow-md shadow-blue-500/25 active:scale-[0.98] transition-all touch-manipulation flex-shrink-0"
+            className="flex items-center gap-2 py-3.5 px-5 rounded-2xl bg-[var(--accent)] hover:bg-[var(--accent-strong)] active:bg-[var(--accent-strong)] text-white font-bold text-sm shadow-md shadow-[var(--accent)]/20 active:scale-[0.98] transition-all touch-manipulation flex-shrink-0"
           >
             <span>Vyúčtování</span>
             <ArrowRight className="w-4 h-4" />

@@ -1,6 +1,8 @@
 "use client";
+/* eslint-disable @next/next/no-img-element */
 
-import React, { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { KeyRound, Receipt, Sparkles, Eye, X, ShieldAlert } from "lucide-react";
 import { ReceiptData, ReceiptItem, Person } from "@/types/receipt";
 import { StepIndicator, Step } from "@/components/StepIndicator";
 import { ReceiptUploader } from "@/components/ReceiptUploader";
@@ -8,7 +10,27 @@ import { PeopleManager } from "@/components/PeopleManager";
 import { ItemAssigner } from "@/components/ItemAssigner";
 import { BillOverview } from "@/components/BillOverview";
 import { getPersonColor, formatCurrency } from "@/lib/utils";
-import { Receipt, Sparkles, Eye, X } from "lucide-react";
+
+const initialPeople = (): Person[] => [0, 1].map((index) => ({ id: `person-${index + 1}`, name: `Člověk ${index + 1}`, color: getPersonColor(index).bg }));
+
+function ApiKeyDialog({ value, onClose, onSave, onRemove }: { value: string; onClose: () => void; onSave: (key: string) => void; onRemove: () => void }) {
+  const [draft, setDraft] = useState(value);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => { const close = (event: KeyboardEvent) => event.key === "Escape" && onClose(); window.addEventListener("keydown", close); return () => window.removeEventListener("keydown", close); }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(23_37_34_/_0.45)] p-4" role="dialog" aria-modal="true" aria-labelledby="api-key-title">
+      <div className="card w-full max-w-sm p-5 sm:p-6" onClick={(event) => event.stopPropagation()}>
+        <div className="mb-5 flex items-start justify-between gap-4"><div><div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]"><KeyRound className="h-5 w-5" /></div><h2 id="api-key-title" className="text-lg font-bold">Gemini API klíč</h2><p className="mt-1 text-sm text-[var(--ink-muted)]">Pro čtení účtenek potřebujeme váš klíč.</p></div><button className="touch-target rounded-xl text-[var(--ink-muted)] hover:bg-[var(--surface-muted)]" onClick={onClose} aria-label="Zavřít dialog"><X className="mx-auto h-5 w-5" /></button></div>
+        <label className="block text-sm font-semibold" htmlFor="gemini-api-key">API klíč</label>
+        <input ref={inputRef} id="gemini-api-key" type="password" value={draft} onChange={(event) => setDraft(event.target.value)} placeholder="AIza…" autoComplete="off" className="mt-2 h-12 w-full rounded-[var(--radius-control)] border border-[var(--line-strong)] bg-[var(--surface)] px-3 text-base tracking-wide" />
+        <p className="mt-3 flex gap-2 text-xs leading-relaxed text-[var(--warning)]"><ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />Klíč se uloží do localStorage tohoto prohlížeče. XSS útok by k němu mohl získat přístup.</p>
+        <div className="mt-5 flex gap-2"><button type="button" onClick={onClose} className="touch-target flex-1 rounded-[var(--radius-control)] border border-[var(--line)] font-semibold hover:bg-[var(--surface-muted)]">Zrušit</button><button type="button" onClick={() => onSave(draft.trim())} disabled={!draft.trim()} className="touch-target flex-1 rounded-[var(--radius-control)] bg-[var(--accent)] font-bold text-white hover:bg-[var(--accent-strong)] disabled:cursor-not-allowed disabled:opacity-40">Uložit klíč</button></div>
+        {value && <button type="button" onClick={onRemove} className="mt-4 w-full text-center text-xs font-semibold text-[var(--danger)] underline underline-offset-2">Odstranit uložený klíč</button>}
+      </div>
+    </div>
+  );
+}
 
 export default function Home() {
   const [currentStep, setCurrentStep] = useState<Step>("upload");
@@ -16,199 +38,20 @@ export default function Home() {
   const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null);
   const [showImageModal, setShowImageModal] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [apiKey, setApiKey] = useState("");
+  const [showApiKeyDialog, setShowApiKeyDialog] = useState(false);
+  const [people, setPeople] = useState<Person[]>(initialPeople);
 
-  // Initialize default 2 people: Člověk 1, Člověk 2
-  const [people, setPeople] = useState<Person[]>([
-    {
-      id: "person-1",
-      name: "Člověk 1",
-      color: getPersonColor(0).bg,
-    },
-    {
-      id: "person-2",
-      name: "Člověk 2",
-      color: getPersonColor(1).bg,
-    },
-  ]);
+  const saveApiKey = (key: string) => { window.localStorage.setItem("gemini_api_key", key); setApiKey(key); setShowApiKeyDialog(false); };
+  const removeApiKey = () => { window.localStorage.removeItem("gemini_api_key"); setApiKey(""); setShowApiKeyDialog(false); };
+  const handleAnalysisComplete = (data: ReceiptData, previewUrl?: string) => { setReceiptData(data); setImagePreviewUrl(previewUrl || null); setCurrentStep("people"); };
+  const handleUpdatePeople = (updatedPeople: Person[]) => { setPeople(updatedPeople); if (receiptData) { const validIds = new Set(updatedPeople.map((p) => p.id)); setReceiptData({ ...receiptData, items: receiptData.items.map((item) => ({ ...item, assignedTo: item.assignedTo.filter((id) => validIds.has(id)) })) }); } };
+  const handleUpdateItems = (updatedItems: ReceiptItem[]) => { if (receiptData) setReceiptData({ ...receiptData, items: updatedItems }); };
+  const handleReset = () => { if (window.confirm("Začít nový nákup? Rozdělení bude vymazáno.")) { setReceiptData(null); setImagePreviewUrl(null); setCurrentStep("upload"); setPeople(initialPeople()); } };
 
-  const handleAnalysisComplete = (data: ReceiptData, previewUrl?: string) => {
-    setReceiptData(data);
-    if (previewUrl) {
-      setImagePreviewUrl(previewUrl);
-    }
-    setCurrentStep("people");
-  };
-
-  const handleUpdatePeople = (updatedPeople: Person[]) => {
-    setPeople(updatedPeople);
-    if (receiptData) {
-      const validIds = new Set(updatedPeople.map((p) => p.id));
-      const cleanedItems = receiptData.items.map((item) => ({
-        ...item,
-        assignedTo: item.assignedTo.filter((id) => validIds.has(id)),
-      }));
-      setReceiptData({ ...receiptData, items: cleanedItems });
-    }
-  };
-
-  const handleUpdateItems = (updatedItems: ReceiptItem[]) => {
-    if (receiptData) {
-      setReceiptData({ ...receiptData, items: updatedItems });
-    }
-  };
-
-  const handleReset = () => {
-    if (window.confirm("Začít nový nákup? Rozdělení bude vymazáno.")) {
-      setReceiptData(null);
-      setImagePreviewUrl(null);
-      setCurrentStep("upload");
-      setPeople([
-        {
-          id: "person-1",
-          name: "Člověk 1",
-          color: getPersonColor(0).bg,
-        },
-        {
-          id: "person-2",
-          name: "Člověk 2",
-          color: getPersonColor(1).bg,
-        },
-      ]);
-    }
-  };
-
-  return (
-    <main className="min-h-screen w-full flex flex-col justify-between max-w-md mx-auto px-3 py-3 sm:py-6">
-      <div className="w-full space-y-3">
-        {/* Mobile Header Bar */}
-        <header className="flex items-center justify-between gap-2 px-1 pt-1 pb-1">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-500 text-white flex items-center justify-center shadow-md shadow-blue-500/20 flex-shrink-0">
-              <Receipt className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <h1 className="text-base font-black tracking-tight text-gray-900 dark:text-zinc-50 leading-tight">
-                  Účtenky
-                </h1>
-                <span className="inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                  <Sparkles className="w-2.5 h-2.5" />
-                  AI
-                </span>
-              </div>
-              <p className="text-[11px] text-gray-400 dark:text-zinc-500 leading-none">
-                Mobilní rozpočítání nákupů
-              </p>
-            </div>
-          </div>
-
-          {/* Quick receipt badge / preview */}
-          {receiptData && (
-            <div className="flex items-center gap-1.5">
-              {imagePreviewUrl && (
-                <button
-                  type="button"
-                  onClick={() => setShowImageModal(true)}
-                  className="p-2 rounded-xl bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 text-gray-700 dark:text-zinc-300 shadow-sm active:scale-95 touch-manipulation"
-                  title="Zobrazit fotku"
-                >
-                  <Eye className="w-4 h-4" />
-                </button>
-              )}
-
-              <div className="px-2.5 py-1.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900/40 text-[11px]">
-                <span className="font-bold text-blue-700 dark:text-blue-300">
-                  {formatCurrency(receiptData.total, receiptData.currency)}
-                </span>
-              </div>
-            </div>
-          )}
-        </header>
-
-        {/* Step Navigation */}
-        <StepIndicator
-          currentStep={currentStep}
-          onStepClick={setCurrentStep}
-          hasReceipt={!!receiptData}
-          hasPeople={people.length > 0}
-        />
-
-        {/* Main Content Area */}
-        <div className="pt-1">
-          {currentStep === "upload" && (
-            <ReceiptUploader
-              onAnalysisComplete={handleAnalysisComplete}
-              isLoading={isLoading}
-              setIsLoading={setIsLoading}
-            />
-          )}
-
-          {currentStep === "people" && receiptData && (
-            <PeopleManager
-              people={people}
-              onUpdatePeople={handleUpdatePeople}
-              onContinue={() => setCurrentStep("assign")}
-            />
-          )}
-
-          {currentStep === "assign" && receiptData && (
-            <ItemAssigner
-              items={receiptData.items}
-              people={people}
-              currency={receiptData.currency}
-              receiptTotal={receiptData.total}
-              onUpdateItems={handleUpdateItems}
-              onContinue={() => setCurrentStep("overview")}
-            />
-          )}
-
-          {currentStep === "overview" && receiptData && (
-            <BillOverview
-              receiptData={receiptData}
-              people={people}
-              onBackToAssign={() => setCurrentStep("assign")}
-              onReset={handleReset}
-            />
-          )}
-        </div>
-      </div>
-
-      {/* Image Modal for mobile photo inspection */}
-      {showImageModal && imagePreviewUrl && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 bg-black/85 backdrop-blur-sm z-50 flex items-center justify-center p-3"
-          onClick={() => setShowImageModal(false)}
-        >
-          <div
-            className="relative bg-zinc-900 rounded-3xl p-3 max-w-sm w-full max-h-[90vh] overflow-hidden shadow-2xl flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-2 px-1 text-white">
-              <span className="text-xs font-bold">Vyfocená účtenka</span>
-              <button
-                type="button"
-                onClick={() => setShowImageModal(false)}
-                className="p-1 rounded-full text-gray-400 hover:text-white"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={imagePreviewUrl}
-              alt="Náhled účtenky"
-              className="rounded-2xl max-h-[78vh] object-contain mx-auto"
-            />
-          </div>
-        </div>
-      )}
-
-      {/* Footer */}
-      <footer className="text-center py-4 text-[11px] text-gray-400 dark:text-zinc-600">
-        Mobilní Rozdělovač Účtenek • Gemini AI
-      </footer>
-    </main>
-  );
+  return <main className="mx-auto flex min-h-screen w-full max-w-md flex-col justify-between px-3 py-3 sm:py-6"><div className="w-full space-y-4">
+    <header className="flex items-center justify-between gap-2 px-1 pt-1"><div className="flex items-center gap-3"><div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent)] text-white shadow-lg shadow-[var(--accent)]/20"><Receipt className="h-5 w-5" /></div><div><div className="flex items-center gap-2"><h1 className="text-base font-black tracking-tight">Účtenky</h1><span className="inline-flex items-center gap-1 rounded-full bg-[var(--accent-soft)] px-2 py-1 text-[10px] font-bold text-[var(--accent-strong)]"><Sparkles className="h-3 w-3" />AI</span></div><p className="text-[11px] leading-none text-[var(--ink-muted)]">Rozpočítání nákupu bez dohadů</p></div></div><div className="flex items-center gap-2">{receiptData && imagePreviewUrl && <button type="button" onClick={() => setShowImageModal(true)} className="touch-target rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] shadow-sm" aria-label="Zobrazit fotku účtenky"><Eye className="mx-auto h-4 w-4" /></button>}<button type="button" onClick={() => setShowApiKeyDialog(true)} className="touch-target rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-muted)] shadow-sm hover:text-[var(--accent)]" aria-label="Nastavit Gemini API klíč" title="Nastavit API klíč"><KeyRound className="mx-auto h-4 w-4" /></button>{receiptData && <div className="rounded-xl border border-[var(--line)] bg-[var(--accent-soft)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--accent-strong)] tabular-nums">{formatCurrency(receiptData.total, receiptData.currency)}</div>}</div></header>
+    <StepIndicator currentStep={currentStep} onStepClick={setCurrentStep} hasReceipt={!!receiptData} hasPeople={people.length > 0} />
+    <div className="pt-1">{currentStep === "upload" && <ReceiptUploader onAnalysisComplete={handleAnalysisComplete} isLoading={isLoading} setIsLoading={setIsLoading} apiKey={apiKey} onRequestApiKey={() => setShowApiKeyDialog(true)} />}{currentStep === "people" && receiptData && <PeopleManager people={people} onUpdatePeople={handleUpdatePeople} onContinue={() => setCurrentStep("assign")} />}{currentStep === "assign" && receiptData && <ItemAssigner items={receiptData.items} people={people} currency={receiptData.currency} receiptTotal={receiptData.total} onUpdateItems={handleUpdateItems} onContinue={() => setCurrentStep("overview")} />}{currentStep === "overview" && receiptData && <BillOverview receiptData={receiptData} people={people} onBackToAssign={() => setCurrentStep("assign")} onReset={handleReset} />}</div>
+  </div><footer className="py-5 text-center text-[11px] text-[var(--ink-muted)]">Účtenky · Gemini AI</footer>{showApiKeyDialog && <ApiKeyDialog value={apiKey} onClose={() => setShowApiKeyDialog(false)} onSave={saveApiKey} onRemove={removeApiKey} />}{showImageModal && imagePreviewUrl && <div role="dialog" aria-modal="true" aria-label="Náhled účtenky" className="fixed inset-0 z-50 flex items-center justify-center bg-[rgb(23_37_34_/_0.85)] p-3" onClick={() => setShowImageModal(false)}><div className="relative w-full max-w-sm rounded-3xl bg-[#172522] p-3" onClick={(event) => event.stopPropagation()}><div className="flex items-center justify-between px-1 pb-2 text-white"><span className="text-xs font-bold">Vyfocená účtenka</span><button type="button" onClick={() => setShowImageModal(false)} className="touch-target rounded-xl text-white/70 hover:text-white" aria-label="Zavřít náhled"><X className="mx-auto h-5 w-5" /></button></div>{/* eslint-disable-next-line @next/next/no-img-element */}<img src={imagePreviewUrl} alt="Náhled účtenky" className="mx-auto max-h-[78vh] rounded-2xl object-contain" /></div></div>}</main>;
 }
