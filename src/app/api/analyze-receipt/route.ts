@@ -1,8 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import { ReceiptData, ReceiptItem } from "@/types/receipt";
+import { checkRateLimit, formatRetryMessage, getClientKey } from "@/lib/rate-limit";
 
 export const maxDuration = 60; // Allow enough time for vision inference
+// Rate limit (Z5) žije v paměti procesu, musí tedy běžet v jednom Node procesu.
+export const runtime = "nodejs";
 
 const MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB
 const MAX_API_KEY_LENGTH = 200;
@@ -19,6 +22,15 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
+  const clientKey = getClientKey(req.headers);
+  const rateLimit = checkRateLimit(clientKey);
+  if (!rateLimit.allowed) {
+    return NextResponse.json(
+      { success: false, error: formatRetryMessage(rateLimit.retryAfterSeconds) },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } }
+    );
+  }
+
   try {
     const rawApiKeyHeader = req.headers.get("x-gemini-api-key");
     const requestApiKey = rawApiKeyHeader?.trim();

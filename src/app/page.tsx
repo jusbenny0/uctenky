@@ -9,8 +9,10 @@ import { PeopleManager } from "@/components/PeopleManager";
 import { ItemAssigner } from "@/components/ItemAssigner";
 import { BillOverview } from "@/components/BillOverview";
 import { formatCurrency, personLabel, personLetter, summarize } from "@/lib/utils";
+import { clearState, loadState, saveState } from "@/lib/storage";
 
 const KEY_STORAGE = "gemini_api_key";
+const SAVE_DEBOUNCE_MS = 400;
 const initialPeople = (): Person[] => [0, 1].map(() => ({ id: `person-${crypto.randomUUID()}`, name: "" }));
 
 type KeyHandlers = { onSaved?: (key: string) => void; onCancel?: () => void };
@@ -80,7 +82,13 @@ export default function Home() {
   const [keyReason, setKeyReason] = useState<string | null>(null);
   const [serverKey, setServerKey] = useState<boolean | undefined>(undefined);
   const [people, setPeople] = useState<Person[]>(initialPeople);
+  const [restoredAt, setRestoredAt] = useState<number | null>(null);
+  const [storageReady, setStorageReady] = useState(false);
   const pendingKeyRef = useRef<KeyHandlers | null>(null);
+  const saveTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Vždy ukazuje poslední stav, i mezi rendery (pro flush z event listeneru). Viz Z2/B9.
+  const latestStateRef = useRef({ receipt, people, step });
+  useEffect(() => { latestStateRef.current = { receipt, people, step }; });
 
   // Klíč žije jen v localStorage, načte se až v prohlížeči.
   // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -93,6 +101,53 @@ export default function Home() {
       .then((json) => { if (active) setServerKey(Boolean(json.serverKey)); })
       .catch(() => { if (active) setServerKey(false); });
     return () => { active = false; };
+  }, []);
+
+  // Z2: obnovení uloženého stavu. Jen v useEffect (hydratace), stejně jako klíč výše.
+  // Uložit se smí až po tomto pokusu o načtení (storageReady), jinak by se prázdný
+  // počáteční stav přepsal přes uložený (B4).
+  /* eslint-disable react-hooks/set-state-in-effect */
+  useEffect(() => {
+    const stored = loadState();
+    if (stored) {
+      setRestoredAt(stored.savedAt);
+      if (stored.receipt) setReceipt(stored.receipt);
+      if (stored.people.length > 0) setPeople(stored.people);
+      setStep(stored.step);
+    }
+    setStorageReady(true);
+  }, []);
+  /* eslint-enable react-hooks/set-state-in-effect */
+
+  // Z2: zápis do localStorage s debounce 400 ms, až po pokusu o načtení.
+  useEffect(() => {
+    if (!storageReady) return;
+    if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    saveTimeoutRef.current = setTimeout(() => {
+      saveState({ receipt, people, step });
+      saveTimeoutRef.current = null;
+    }, SAVE_DEBOUNCE_MS);
+    return () => {
+      if (saveTimeoutRef.current) clearTimeout(saveTimeoutRef.current);
+    };
+  }, [storageReady, receipt, people, step]);
+
+  // B9: zavření karty nebo přepnutí na pozadí nesmí ztratit poslední (nedokončený) zápis.
+  useEffect(() => {
+    const flush = () => {
+      if (saveTimeoutRef.current) {
+        clearTimeout(saveTimeoutRef.current);
+        saveTimeoutRef.current = null;
+      }
+      saveState(latestStateRef.current);
+    };
+    const onVisibility = () => { if (document.visibilityState === "hidden") flush(); };
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
   }, []);
 
   // Otevře panel klíče. `handlers.onSaved` pokračuje v přerušené akci s novým klíčem,
@@ -134,7 +189,8 @@ export default function Home() {
     }
   };
   const onItems = (items: ReceiptItem[]) => receipt && setReceipt({ ...receipt, items });
-  const reset = () => { if (preview) URL.revokeObjectURL(preview); setReceipt(null); setPreview(null); setPeople(initialPeople()); setStep("upload"); };
+  const onUpdateTotal = (total: number) => receipt && setReceipt({ ...receipt, total });
+  const reset = () => { if (preview) URL.revokeObjectURL(preview); setReceipt(null); setPreview(null); setPeople(initialPeople()); setStep("upload"); setRestoredAt(null); clearState(); };
 
   const stepIndex = STEPS.findIndex((s) => s.id === step);
   const live = receipt ? summarize(receipt, people) : null;
@@ -152,6 +208,13 @@ export default function Home() {
         <div className="mt-3 lg:mt-12">
           <StepIndicator currentStep={step} onStepClick={setStep} hasReceipt={!!receipt} />
         </div>
+
+        {restoredAt && receipt && (
+          <p className="num mt-3 text-xs text-pult-muted">
+            Pokračujete v rozpočítání z {new Date(restoredAt).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}.{" "}
+            <button type="button" onClick={reset} className="underline underline-offset-4 hover:text-pult-ink">Začít znovu</button>
+          </p>
+        )}
 
         {receipt && live && (
           <div className="mt-12 hidden lg:block">
@@ -193,7 +256,7 @@ export default function Home() {
         )}
         {step === "people" && receipt && <PeopleManager people={people} onUpdatePeople={onPeople} onContinue={() => setStep("assign")} />}
         {step === "assign" && receipt && (
-          <ItemAssigner items={receipt.items} people={people} currency={receipt.currency} receiptTotal={receipt.total} onUpdateItems={onItems} onContinue={() => setStep("overview")} />
+          <ItemAssigner items={receipt.items} people={people} currency={receipt.currency} receiptTotal={receipt.total} onUpdateItems={onItems} onUpdateTotal={onUpdateTotal} onContinue={() => setStep("overview")} />
         )}
         {step === "overview" && receipt && <BillOverview receiptData={receipt} people={people} onBackToAssign={() => setStep("assign")} onReset={reset} />}
       </main>

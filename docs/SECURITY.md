@@ -35,10 +35,33 @@
 
 ## Co zůstává otevřené
 
-- Endpoint nemá žádný rate limit (ani per IP, ani per klíč).
-- Při veřejném nasazení s nastaveným `GEMINI_API_KEY` v env je endpoint
-  otevřenou proxy na cizí Gemini kvótu pro kohokoliv, kdo zná URL,
-  protože bez hlavičky se použije serverový klíč.
-- Doporučení: doplnit rate limiting (např. IP nebo session), nebo ve
-  veřejném nasazení `GEMINI_API_KEY` v env vůbec nenastavovat a spoléhat
-  jen na BYOK klíč od uživatele.
+- Doporučení: ve veřejném nasazení s `GEMINI_API_KEY` v env zvážit, zda
+  nemá smysl spoléhat jen na BYOK klíč od uživatele (rate limit níže
+  zpomalí zneužití, ale nevylučuje ho úplně).
+
+## Rate limit (Z5, docs/PLAN-2026-12-09.md)
+
+- `/api/analyze-receipt` má v paměti procesu (`src/lib/rate-limit.ts`)
+  limit 30 POST požadavků na klíč za 10minutové okno. Nad limit vrací
+  429 s hlavičkou `Retry-After` a českou hláškou s počtem minut do
+  dalšího pokusu; klient tuto hlášku zobrazí.
+- Klíč limitu je `cf-connecting-ip`; když hlavička chybí, použije se
+  první hop z `x-forwarded-for`; jinak `"unknown"` (společný limit pro
+  všechny klienty bez obou hlaviček).
+- **Předpoklad**: origin běží za Traefikem v LAN (`192.168.10.70`) bez
+  veřejné IP adresy, takže `cf-connecting-ip` a `x-forwarded-for` sem
+  přichází jen přes Cloudflare tunel. Podvržení těchto hlaviček je tedy
+  možné jen útokem z LAN nebo Tailscale sítě, ne z veřejného internetu.
+  Hlavička `cf-ray` jako doplňková kontrola nebyla použita, protože ji
+  lze podvrhnout stejně snadno jako `cf-connecting-ip` a nic nepřidává.
+- Mapa klíčů se při každém zápisu čistí od prošlých oken a má strop
+  5000 klíčů (při naplnění se zahodí nejstarší záznam), aby neutekla
+  paměť.
+- Route má `export const runtime = "nodejs"`, aby in-memory mapa žila
+  v jednom Node procesu. Dokploy nasazení běží jako 1 replika
+  (`next start`), takže to funguje; restart serveru limit vynuluje, což
+  je přijatý kompromis. Na více replik by toto řešení nefungovalo
+  (potřeboval by sdílený store, např. Redis).
+- Limit je nastaven na reálné použití party u stolu (1 až 5 fotek),
+  ne na ochranu proti cílenému útoku; CGNAT mobilních operátorů může
+  sdílet IP mezi víc lidmi, proto je okno spíš benevolentní.

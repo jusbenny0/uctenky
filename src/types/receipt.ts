@@ -1,8 +1,8 @@
 export interface ReceiptItem {
   id: string;
   name: string;
-  price: number;
-  quantity: number;
+  price: number; // Cena za celý řádek (ne za kus); takhle se i dělí mezi lidi (Z3, B5)
+  quantity: number; // Jen informační údaj, nepočítá se s ním (B5)
   assignedTo: string[]; // List of person IDs sharing this item
 }
 

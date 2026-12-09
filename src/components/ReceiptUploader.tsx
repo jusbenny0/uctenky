@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Camera, ImagePlus } from "lucide-react";
 import type { AnalysisResponse, ReceiptData } from "@/types/receipt";
 import { cn } from "@/lib/utils";
+import { resizeImage } from "@/lib/image";
 
 interface ReceiptUploaderProps {
   onAnalysisComplete: (data: ReceiptData, imagePreviewUrl?: string) => void;
@@ -15,6 +16,9 @@ interface ReceiptUploaderProps {
 }
 
 const MAX_BYTES = 8 * 1024 * 1024;
+// Strop na vstupu, jen ochrana paměti před zmenšením; reálný limit po zmenšení je MAX_BYTES.
+const MAX_INPUT_BYTES = 25 * 1024 * 1024;
+const TOO_LARGE_MESSAGE = "Fotka je moc velká. Vyfoťte účtenku tlačítkem Vyfotit.";
 
 const DEMO: ReceiptData = {
   storeName: "Pizzerie Na Růžku",
@@ -42,16 +46,34 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
 
   const processFile = async (file: File, keyOverride?: string) => {
     if (!file.type.startsWith("image/")) { setError("Tohle není obrázek. Vyfoťte účtenku nebo vyberte JPEG, PNG či HEIC."); return; }
-    if (file.size > MAX_BYTES) { setError("Fotka má víc než 8 MB. Zmenšete ji nebo vyfoťte znovu."); return; }
+    if (file.size > MAX_INPUT_BYTES) { setError(TOO_LARGE_MESSAGE); return; }
     const activeKey = keyOverride ?? apiKey;
     setError(null);
     setIsLoading(true);
-    setStatus("Odesílám fotku");
+    setStatus("Zmenšuji fotku");
     const preview = URL.createObjectURL(file);
+
+    let uploadFile: File = file;
+    try {
+      const resized = await resizeImage(file);
+      uploadFile = resized.file;
+    } catch {
+      // Zmenšení selhalo (např. nepodporovaný HEIC), pošle se originál.
+      uploadFile = file;
+    }
+
+    if (uploadFile.size > MAX_BYTES) {
+      URL.revokeObjectURL(preview);
+      setIsLoading(false);
+      setStatus("");
+      setError(TOO_LARGE_MESSAGE);
+      return;
+    }
+
     try {
       const body = new FormData();
-      body.append("receipt", file);
-      setStatus("Gemini čte položky a ceny");
+      body.append("receipt", uploadFile);
+      setStatus("Odesílám fotku");
       const response = await fetch("/api/analyze-receipt", { method: "POST", headers: activeKey ? { "x-gemini-api-key": activeKey } : {}, body });
       const result: AnalysisResponse = await response.json();
       if (result.code === "missing_key") {
@@ -149,7 +171,7 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
           <ImagePlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Vybrat soubor
         </button>
       </div>
-      <p className="num mt-3 hidden text-xs text-ink-soft sm:block">Nebo obrázek přetáhněte na pásku. JPEG, PNG, HEIC, nejvýš 8 MB.</p>
+      <p className="num mt-3 hidden text-xs text-ink-soft sm:block">Nebo obrázek přetáhněte na pásku. JPEG, PNG, HEIC, větší fotky se zmenší automaticky.</p>
 
       {error && (
         <div role="alert" className="mt-6 border-l-[3px] border-red pl-3">
