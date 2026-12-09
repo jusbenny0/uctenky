@@ -48,7 +48,7 @@
 - Klíč limitu je `cf-connecting-ip`; když hlavička chybí, použije se
   první hop z `x-forwarded-for`; jinak `"unknown"` (společný limit pro
   všechny klienty bez obou hlaviček).
-- **Předpoklad**: origin běží za Traefikem v LAN (`192.168.10.70`) bez
+- **Předpoklad**: origin běží za Traefikem v privátní síti bez
   veřejné IP adresy, takže `cf-connecting-ip` a `x-forwarded-for` sem
   přichází jen přes Cloudflare tunel. Podvržení těchto hlaviček je tedy
   možné jen útokem z LAN nebo Tailscale sítě, ne z veřejného internetu.
