@@ -196,7 +196,7 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
         <span className="text-sm">Gemini klíč</span>
         <span className="fill" />
         <button type="button" onClick={() => onRequestApiKey(null)} className="link-ink shrink-0 text-ink-soft">
-          {apiKey ? "vlastní, změnit" : "serverový, zadat vlastní"}
+          {apiKey ? "vlastní, změnit" : serverKey ? "serverový, zadat vlastní" : "chybí, zadat"}
         </button>
       </div>
     </div>
