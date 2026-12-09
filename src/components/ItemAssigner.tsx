@@ -73,7 +73,7 @@ export function ItemAssigner({ items, people, currency, receiptTotal, onUpdateIt
     <>
       <section className="tape print-in" aria-labelledby="items-title">
         <div className={cn("leader text-sm", mismatch && "text-red")}>
-          <span>Součet položek</span>
+          <span className="shrink-0">Položky</span>
           <span className="fill" />
           <span className="num shrink-0">{formatCurrency(itemsSumHalire / 100, currency)} / {formatCurrency(receiptTotal, currency)}</span>
         </div>
@@ -82,9 +82,9 @@ export function ItemAssigner({ items, people, currency, receiptTotal, onUpdateIt
           <div className="mt-2 border-l-[3px] border-red pl-3" role="alert">
             {itemsLowerThanReceipt ? (
               <>
-                <p className="label text-red">Nesedí s účtenkou</p>
+                <p className="label text-red">Chybí {formatCurrency(Math.abs(diffHalire) / 100, currency)} do účtenky</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  <button type="button" onClick={addDifference} className="btn-line !border-red !text-red">Přidat rozdíl jako položku</button>
+                  <button type="button" onClick={addDifference} className="btn-line !border-red !text-red">Přidat jako spropitné</button>
                   <button type="button" onClick={openTotalEdit} className="link-ink text-ink-soft">Upravit částku</button>
                 </div>
               </>
