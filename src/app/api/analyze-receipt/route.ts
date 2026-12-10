@@ -9,6 +9,12 @@ export const runtime = "nodejs";
 
 const MAX_FILE_SIZE_BYTES = 8 * 1024 * 1024; // 8 MB
 const MAX_API_KEY_LENGTH = 200;
+/** Do logu jen text chyby, bez objektu požadavku; případný Google klíč (AIza…) se zamaskuje. */
+function safeErrorMessage(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  return msg.replace(/AIza[0-9A-Za-z_-]{10,}/g, "***");
+}
+
 const ALLOWED_MIME_TYPES = new Set([
   "image/jpeg",
   "image/png",
@@ -206,7 +212,7 @@ Vrať VÝHRADNĚ platný JSON v této struktuře:
         }
       } catch (err) {
         lastError = err;
-        console.warn(`Model ${modelName} selhal:`, err);
+        console.warn(`Model ${modelName} selhal:`, safeErrorMessage(err));
         // Continue to next model in loop
       }
     }
@@ -221,7 +227,7 @@ Vrať VÝHRADNĚ platný JSON v této struktuře:
     });
   } catch (error: unknown) {
     // Detail jde jen do serverového logu, uživateli se nevrací surová chyba SDK (může obsahovat citlivé údaje).
-    console.error("Chyba při analýze účtenky:", error);
+    console.error("Chyba při analýze účtenky:", safeErrorMessage(error));
     return NextResponse.json(
       {
         success: false,
