@@ -203,7 +203,7 @@ export default function Home() {
           <h1 className="wide text-xl font-extrabold tracking-tight lg:text-6xl lg:leading-[0.95]">Účtenky</h1>
           <p className="num text-xs text-pult-muted lg:hidden">{stepIndex + 1}/{STEPS.length}</p>
         </div>
-        <p className="mt-3 hidden max-w-[30ch] text-pult-muted lg:block">Vyfoťte účtenku, klepněte, kdo co měl, a pošlete partě, kolik kdo platí.</p>
+        <p className="mt-3 hidden max-w-[30ch] text-pult-muted lg:block">Rozpočítání účtenky mezi kamarády.</p>
 
         <div className="mt-3 lg:mt-12">
           <StepIndicator currentStep={step} onStepClick={setStep} hasReceipt={!!receipt} />
@@ -211,7 +211,7 @@ export default function Home() {
 
         {restoredAt && receipt && (
           <p className="num mt-3 text-xs text-pult-muted">
-            Pokračujete v rozpočítání z {new Date(restoredAt).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}.{" "}
+            Rozdělaný účet z {new Date(restoredAt).toLocaleTimeString("cs-CZ", { hour: "2-digit", minute: "2-digit" })}.{" "}
             <button type="button" onClick={reset} className="underline underline-offset-4 hover:text-pult-ink">Začít znovu</button>
           </p>
         )}

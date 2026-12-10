@@ -125,7 +125,7 @@ export function ItemAssigner({ items, people, currency, receiptTotal, onUpdateIt
             jen nerozdělené ({open.length})
           </label>
         </div>
-        <p className="mt-2 text-sm text-ink-soft">Klepněte na lidi u položky. Víc lidí si ji rozdělí rovným dílem.</p>
+        <p className="mt-2 text-sm text-ink-soft">U položky klepněte, kdo ji měl. Když víc lidí, rozdělí se rovným dílem.</p>
 
         <hr className="rule-dash" />
 

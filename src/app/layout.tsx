@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, IBM_Plex_Mono } from "next/font/google";
+import "@fontsource-variable/anybody/wdth.css";
+import "@fontsource-variable/martian-mono/index.css";
 import "./globals.css";
-
-const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin", "latin-ext"], axes: ["wdth"] });
-const plexMono = IBM_Plex_Mono({ variable: "--font-plex-mono", subsets: ["latin", "latin-ext"], weight: ["400", "500", "600"] });
 
 export const metadata: Metadata = {
   title: "Účtenky: rozpočítání nákupu",
@@ -21,7 +19,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="cs" className={`${archivo.variable} ${plexMono.variable} antialiased`}>
+    <html lang="cs" className="antialiased">
       <body className="min-h-dvh">{children}</body>
     </html>
   );

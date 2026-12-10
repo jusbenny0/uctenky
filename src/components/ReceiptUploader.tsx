@@ -131,7 +131,6 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
   if (isLoading) {
     return (
       <div aria-live="polite" aria-busy="true">
-        <p className="label text-ink-soft">Tisknu</p>
         <p className="wide mt-2 text-2xl font-extrabold">{status || "Čtu účtenku"}…</p>
         <div className="mt-6 space-y-3" aria-hidden="true">
           {[72, 54, 80, 46, 64].map((w, i) => (
@@ -160,7 +159,7 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
 
       <h2 className="wide text-[1.75rem] font-extrabold leading-[1.05] sm:text-4xl">Vyfoťte účtenku.</h2>
       <p className="mt-3 max-w-[34ch] text-[0.95rem] leading-relaxed text-ink-soft">
-        Položky a ceny z ní vyčte Gemini. Vy jen klepnete, kdo co měl, a pošlete partě, kolik kdo platí.
+        Gemini z fotky přečte položky a ceny. Pak u každé vyberete, kdo ji měl, a appka spočítá, kolik kdo platí.
       </p>
 
       <div className="mt-7 grid gap-2 sm:grid-cols-2">
@@ -171,11 +170,11 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
           <ImagePlus className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Vybrat soubor
         </button>
       </div>
-      <p className="num mt-3 hidden text-xs text-ink-soft sm:block">Nebo obrázek přetáhněte na pásku. JPEG, PNG, HEIC, větší fotky se zmenší automaticky.</p>
+      <p className="num mt-3 hidden text-xs text-ink-soft sm:block">Nebo sem přetáhněte obrázek (JPEG, PNG, HEIC).</p>
 
       {error && (
         <div role="alert" className="mt-6 border-l-[3px] border-red pl-3">
-          <p className="label text-red">Nepřečteno</p>
+          <p className="label text-red">Chyba</p>
           <p className="mt-1 text-sm">{error}</p>
           {hasPendingFile && (
             <button type="button" onClick={retryWithKey} className="btn-line mt-3">Zadat klíč</button>
@@ -186,7 +185,7 @@ export function ReceiptUploader({ onAnalysisComplete, isLoading, setIsLoading, a
       <hr className="rule-dash my-7" />
 
       <div className="leader">
-        <span className="text-sm">Účtenku po ruce nemáte?</span>
+        <span className="text-sm">Nemáte účtenku po ruce?</span>
         <span className="fill" />
         <button type="button" onClick={() => onAnalysisComplete(DEMO)} className="link-ink shrink-0 font-semibold">
           Ukázkový nákup

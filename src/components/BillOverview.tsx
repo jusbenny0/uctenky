@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ArrowLeft, Check, RotateCcw, Share2 } from "lucide-react";
 import type { Person, ReceiptData } from "@/types/receipt";
 import { cn, formatCurrency, personLabel, personLetter, summarize } from "@/lib/utils";
+import { renderBillPng, stampText } from "@/lib/share-image";
 import { StepFooter } from "./StepFooter";
 
 interface BillOverviewProps {
@@ -14,31 +15,36 @@ interface BillOverviewProps {
 }
 
 export function BillOverview({ receiptData, people, onBackToAssign, onReset }: BillOverviewProps) {
-  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const { currency, total } = receiptData;
   const { summaries, assigned, unassignedCount, difference, isMatch } = summarize(receiptData, people);
   const store = receiptData.storeName || "Účtenka";
 
-  const shareText = () => {
-    const width = Math.max(...summaries.map((s) => personLabel(s.person.name, s.index).length), 8) + 2;
-    const lines = [
-      `${store}${receiptData.date ? `, ${receiptData.date}` : ""}`,
-      "",
-      ...summaries.map((s) => `${personLabel(s.person.name, s.index).padEnd(width)}${formatCurrency(s.total, currency)}`),
-      "",
-      `Celkem na účtence: ${formatCurrency(total, currency)}`,
-    ];
-    if (!isMatch) lines.push(`Nerozděleno: ${formatCurrency(difference, currency)}`);
-    return lines.join("\n");
-  };
-
   const share = async () => {
-    const text = shareText();
-    if (navigator.share) {
-      try { await navigator.share({ title: `Vyúčtování: ${store}`, text }); return; } catch { /* zrušeno, zkusí se schránka */ }
+    if (busy) return;
+    setBusy(true);
+    try {
+      const blob = await renderBillPng({ receipt: receiptData, people });
+      const file = new File([blob], "vyuctovani.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: `Vyúčtování: ${store}` });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `vyuctovani-${store.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "ucet"}.png`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        setDone(true);
+        setTimeout(() => setDone(false), 2500);
+      }
+    } catch (e) {
+      if (!(e instanceof DOMException && e.name === "AbortError")) console.error(e);
+    } finally {
+      setBusy(false);
     }
-    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 2500); } catch { /* schránka nedostupná */ }
   };
 
   return (
@@ -96,18 +102,18 @@ export function BillOverview({ receiptData, people, onBackToAssign, onReset }: B
             role="status"
             className={cn("stamp-in label inline-block -rotate-[4deg] border-[2.5px] px-4 py-2 text-base font-semibold", isMatch ? "border-ink text-ink" : "border-red text-red")}
           >
-            {isMatch ? "Souhlasí na korunu" : unassignedCount > 0 ? `Nesedí: ${unassignedCount} bez majitele` : "Nesedí s účtenkou"}
+            {stampText({ isMatch, unassignedCount, difference }, currency)}
           </p>
         </div>
       </section>
 
       <StepFooter>
         <button type="button" onClick={onBackToAssign} className="btn-line on-pult px-3.5" aria-label="Zpět k položkám"><ArrowLeft className="h-4 w-4" strokeWidth={2} /></button>
-        <button type="button" onClick={share} className="btn-paper flex-1">
-          {copied ? <><Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Zkopírováno</> : <><Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Poslat partě</>}
+        <button type="button" onClick={share} disabled={busy} className="btn-paper flex-1">
+          {busy ? "Připravuji…" : done ? <><Check className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Staženo</> : <><Share2 className="h-4 w-4" strokeWidth={2} aria-hidden="true" /> Sdílet obrázek</>}
         </button>
         {confirmReset ? (
-          <button type="button" onClick={onReset} onBlur={() => setConfirmReset(false)} className="btn-line on-pult !border-red !text-red" autoFocus>Smazat?</button>
+          <button type="button" onClick={onReset} onBlur={() => setConfirmReset(false)} className="btn-line on-pult !border-red !text-red" autoFocus>Opravdu smazat?</button>
         ) : (
           <button type="button" onClick={() => setConfirmReset(true)} className="btn-line on-pult px-3.5" aria-label="Nový nákup"><RotateCcw className="h-4 w-4" strokeWidth={2} /></button>
         )}

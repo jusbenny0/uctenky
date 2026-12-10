@@ -2,6 +2,8 @@
 
 /* Pokladní páska: viz docs/DESIGN.md */
 :root {
+  --font-display: "Anybody Variable", system-ui, sans-serif;
+  --font-mono: "Martian Mono Variable", ui-monospace, monospace;
   --pult: #151617;
   --pult-ink: #e6e7e3;
   --pult-muted: #8d908c;
@@ -24,13 +26,13 @@
   --color-ink-soft: var(--ink-soft);
   --color-rule: var(--rule);
   --color-red: var(--red);
-  --font-sans: var(--font-archivo);
-  --font-mono: var(--font-plex-mono);
+  --font-sans: "Anybody Variable", system-ui, sans-serif;
+  --font-mono: "Martian Mono Variable", ui-monospace, monospace;
 }
 
 * { box-sizing: border-box; }
 html { background: var(--pult); color-scheme: dark; }
-body { background: var(--pult); color: var(--pult-ink); font-family: var(--font-archivo), system-ui, sans-serif; }
+body { background: var(--pult); color: var(--pult-ink); font-family: var(--font-display); }
 button, input { font: inherit; color: inherit; }
 ::selection { background: var(--red); color: var(--paper); }
 
@@ -38,8 +40,8 @@ button, input { font: inherit; color: inherit; }
 
 /* Typografie */
 .wide { font-stretch: 125%; }
-.num { font-family: var(--font-plex-mono), ui-monospace, monospace; font-variant-numeric: tabular-nums; }
-.label { font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; }
+.num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+.label { font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.03em; text-transform: uppercase; }
 
 /* Páska: termopapír s vytrženým horním a dolním okrajem */
 .tape {
@@ -71,7 +73,7 @@ button, input { font: inherit; color: inherit; }
 .btn-ink, .btn-line, .btn-paper {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem;
   min-height: 48px; padding: 0 1.25rem;
-  font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 0.875rem; font-weight: 600;
+  font-family: var(--font-mono); font-size: 0.875rem; font-weight: 600;
   letter-spacing: 0.06em; text-transform: uppercase; white-space: nowrap;
   transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
 }
@@ -98,14 +100,14 @@ button, input { font: inherit; color: inherit; }
 }
 .tag > .letter {
   display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem;
-  font-family: var(--font-plex-mono), ui-monospace, monospace; font-weight: 600; font-size: 0.8125rem;
+  font-family: var(--font-mono); font-weight: 600; font-size: 0.8125rem;
   border: 1.5px solid currentColor;
 }
 .tag[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .tag:hover:not([aria-pressed="true"]) { background: rgb(27 28 30 / 0.08); }
 
 /* Malé textové akce na pásce */
-.link-ink { font-family: var(--font-plex-mono), ui-monospace, monospace; font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 0.25rem; }
+.link-ink { font-family: var(--font-mono); font-size: 0.8125rem; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; display: inline-flex; align-items: center; padding: 0 0.25rem; }
 .icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; color: var(--ink-soft); }
 .icon-btn:hover { color: var(--ink); background: rgb(27 28 30 / 0.08); }
 

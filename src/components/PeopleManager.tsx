@@ -22,7 +22,7 @@ export function PeopleManager({ people, onUpdatePeople, onContinue }: PeopleMana
     <>
       <section className="tape print-in" aria-labelledby="people-title">
         <h2 id="people-title" className="wide text-2xl font-extrabold leading-tight sm:text-3xl">Kdo platí?</h2>
-        <p className="mt-2 text-sm text-ink-soft">Jména jsou nepovinná. Bez nich zůstanou písmena.</p>
+        <p className="mt-2 text-sm text-ink-soft">Jména nejsou nutná, stačí písmena.</p>
 
         <ul className="mt-6 space-y-1">
           {people.map((person, index) => (
