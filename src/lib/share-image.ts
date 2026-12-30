@@ -85,7 +85,7 @@ class Pen {
   /** Velká částka: mezery a čárka jsou ve strojovém písmu na nadpis moc široké, proto se stahují. */
   amount(s: string, y: number) {
     const chars = Array.from(s);
-    const step = (c: string) => (/\s/.test(c) ? 0.3 : c === "," ? 0.34 : 0.62);
+    const step = (c: string) => (/\s/.test(c) ? 0.3 : c === "," ? 0.36 : 0.68);
     const units = chars.reduce((w, c) => w + step(c), 0);
     const px = Math.min(156, Math.floor(INNER / units));
     let x = X - px * 0.05;
@@ -256,6 +256,8 @@ export function renderPartyPng({ receipt, people, account }: { receipt: ReceiptD
     let y = heading(pen, 92, receipt);
     y += 176;
     pen.amount(formatCurrency(receipt.total, currency), y);
+    // Součet lidí se od účtenky liší jen zaokrouhlením na koruny.
+    if (sum.isMatch && sum.difference !== 0) pen.text("zaokrouhleno", X, (y += 52), 28, { color: SOFT });
     y += 56;
     pen.bars(y);
     y += 24 + 20;
