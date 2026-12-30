@@ -10,6 +10,7 @@ import { decodePayment, encodePayment } from "../src/lib/pay-link.mjs";
 import { flipSign, isRounding, parsePrice } from "../src/lib/price.mjs";
 import { renderedFor } from "../src/lib/rendered.mjs";
 import { splitHalireEvenly } from "../src/lib/split.mjs";
+import { decodeReceipt, encodeReceipt, isReceiptLink } from "../src/lib/receipt-link.mjs";
 
 const IBAN = "CZ6508000000192000145399";
 const iban = (input) => { const r = parseAccount(input); return r.ok ? r.iban : null; };
@@ -159,4 +160,44 @@ test("starý obrázek po změně zadání nejde poslat", () => {
   assert.deepEqual(renderedFor(done, before), { image: "obrázek", failed: false });
   assert.deepEqual(renderedFor(done, after), { image: null, failed: false }); // nový se ještě kreslí
   assert.deepEqual(renderedFor({ request: after, result: null }, after), { image: null, failed: true }); // nový se nepovedl
+});
+
+const RECEIPT = {
+  store: "Pizzerie Na Růžku", date: "2026-12-05", currency: "Kč", totalHalire: 45050,
+  items: [{ name: "Pizza Žampionová", halire: 24500, quantity: 1 }, { name: "Káva", halire: 25550, quantity: 3 }, { name: "Sleva", halire: -5000, quantity: 1 }],
+};
+const ROWS = [["Káva", 5500, 1]];
+const packReceipt = (data) => `#u=${pack(data)}`;
+
+test("účtenka v odkazu tam a zpět", () => {
+  const hash = encodeReceipt(RECEIPT);
+  assert.match(hash, /^u=1\.[A-Za-z0-9_-]+$/);
+  assert.deepEqual(decodeReceipt(`#${hash}`), RECEIPT);
+  // Tvar je dohodnutý, odkaz se skládá i jinde.
+  assert.deepEqual(decodeReceipt(packReceipt(["Bistro", "", "EUR", 5500, ROWS])), { store: "Bistro", date: "", currency: "EUR", totalHalire: 5500, items: [{ name: "Káva", halire: 5500, quantity: 1 }] });
+  assert.ok(isReceiptLink(`#${hash}`) && isReceiptLink("#u=nesmysl"));
+  assert.ok(!isReceiptLink("") && !isReceiptLink("#neco") && !isReceiptLink(`#${encodePayment(PAYMENT)}`));
+});
+
+test("poškozená, dlouhá nebo cizí účtenka se odmítne", () => {
+  const hash = encodeReceipt(RECEIPT);
+  const list = ["Bistro", "2026-12-05", "Kč", 5500, ROWS];
+  const row = (...r) => packReceipt(list.with(4, [r]));
+  for (const bad of [
+    "", "#", "#u=", "#u=1.", "#u=1.%%%", hash.slice(0, -5), hash.replace("u=1.", "u=2."), `#${encodePayment(PAYMENT)}`, `#u=${encodePayment(PAYMENT)}`,
+    `#u=1.${"A".repeat(8000)}`, packReceipt("null"), packReceipt("{}"), packReceipt([]), packReceipt([...list, "navíc"]),
+    packReceipt(list.with(0, null)), packReceipt(list.with(1, 5)), packReceipt(list.with(2, "")), packReceipt(list.with(3, "5500")),
+    packReceipt(list.with(3, 55.5)), packReceipt(list.with(3, -1)), packReceipt(list.with(3, 1e12)), packReceipt(list.with(4, [])), packReceipt(list.with(4, {})),
+    packReceipt(list.with(4, Array(201).fill(["a", 1, 1]))), row("a", 1), row("a", 1, 1, 1), row(5, 1, 1), row("a", 1.5, 1), row("a", -1e12, 1),
+    row("a", 1, 0), row("a", 1, -1), row("a", 1, "1"), row("a", 1, 1e9),
+  ]) assert.equal(decodeReceipt(bad), null, bad.slice(0, 60));
+  assert.equal(decodeReceipt(packReceipt(list.with(4, Array(200).fill(["a", 1, 1])))).items.length, 200);
+});
+
+test("texty účtenky z odkazu jsou krátký prostý text", () => {
+  const r = decodeReceipt(packReceipt(["x".repeat(500), "5.\n12.", "Kč", 100, [["a\u202Eb<b>", 100, 1], [" ", 100, 1]]]));
+  assert.equal(r.store.length, 80);
+  assert.equal(r.date, "5. 12.");
+  assert.equal(r.items[0].name, "a b<b>");
+  assert.equal(r.items[1].name, "Položka");
 });

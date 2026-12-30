@@ -11,6 +11,8 @@ export interface KeyHandlers { onSaved?: (key: string) => void; onCancel?: () =>
 
 interface HomeScreenProps {
   current: ReceiptData | null;
+  /** Hláška zvenku, třeba o poškozeném odkazu; vlastní chyba má přednost. */
+  notice: string | null;
   apiKey: string;
   serverKey: boolean | undefined;
   onAnalysisComplete: (data: ReceiptData, imagePreviewUrl?: string) => void;
@@ -50,8 +52,9 @@ function Logo() {
   );
 }
 
-export function HomeScreen({ current, apiKey, serverKey, onAnalysisComplete, onRequestApiKey, onContinue, onSettings }: HomeScreenProps) {
-  const [error, setError] = useState<string | null>(null);
+export function HomeScreen({ current, notice, apiKey, serverKey, onAnalysisComplete, onRequestApiKey, onContinue, onSettings }: HomeScreenProps) {
+  const [ownError, setError] = useState<string | null>(null);
+  const error = ownError ?? notice;
   const [loading, setLoading] = useState<{ preview: string } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [hasPendingFile, setHasPendingFile] = useState(false);
@@ -68,6 +71,10 @@ export function HomeScreen({ current, apiKey, serverKey, onAnalysisComplete, onR
     metas.forEach((m) => { m.content = "#ff5b1f"; });
     return () => metas.forEach((m, i) => { m.content = before[i]; });
   }, [isHome]);
+
+  // Když mezitím úvod zmizí (otevřel se odkaz s účtenkou), přečtená fotka už nesmí nic přepsat.
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
   const askForKey = (file: File) => {
     pendingFileRef.current = file;
@@ -94,6 +101,7 @@ export function HomeScreen({ current, apiKey, serverKey, onAnalysisComplete, onR
       body.append("receipt", uploadFile);
       const response = await fetch("/api/analyze-receipt", { method: "POST", headers: activeKey ? { "x-gemini-api-key": activeKey } : {}, body });
       const result: AnalysisResponse = await response.json();
+      if (!alive.current) { URL.revokeObjectURL(preview); return; }
       if (result.code === "missing_key") {
         URL.revokeObjectURL(preview);
         askForKey(file);

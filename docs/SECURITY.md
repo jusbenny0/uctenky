@@ -78,3 +78,8 @@
 - Stránka má `noindex` (meta i hlavička) a `Referrer-Policy: no-referrer`.
 - QR i obrázky vznikají v prohlížeči (`uqr`, licence MIT), z cizích serverů se
   nic nenačítá.
+
+## Účtenka v odkazu
+Odkaz `/#u=1.…` nese účtenku za `#`, na server nejde. Obsah může napsat kdokoli, proto ho
+`src/lib/receipt-link.mjs` celý ověřuje a vypisuje se jen jako text. Rozdělanou účtenku nepřepíše
+bez potvrzení a číslo účtu v prohlížeči nemění.
