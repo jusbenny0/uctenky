@@ -7,10 +7,40 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Lidé se na pásce nerozlišují barvou, ale písmenem: A, B, C … */
+/** Lidé bez jména se rozlišují písmenem: A, B, C … */
 export function personLetter(index: number): string {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   return index < letters.length ? letters[index] : String(index + 1);
+}
+
+/** Zkratky do koleček: iniciály, a když by se dvě pletly, první dvě písmena jména. */
+export function monograms(people: Person[]): string[] {
+  const words = people.map((p) => p.name.trim().split(/\s+/).filter(Boolean));
+  const short = words.map((w, i) => {
+    if (w.length === 0) return personLetter(i);
+    const first = Array.from(w[0])[0];
+    return (w.length > 1 ? first + Array.from(w[w.length - 1])[0] : first).toLocaleUpperCase("cs-CZ");
+  });
+  return short.map((s, i) => {
+    if (words[i].length !== 1 || short.filter((x) => x === s).length === 1) return s;
+    return s + (Array.from(words[i][0])[1] ?? "").toLocaleLowerCase("cs-CZ");
+  });
+}
+
+/** „0,5 l“ a „s hranolky“ se na konci řádku nerozdělí. */
+export function keepTogether(text: string): string {
+  return text.replace(/(\d) (?=\p{L}{1,2}(?!\p{L}))/gu, "$1\u00a0").replace(/(?<=^| )([ksvzouai]) /giu, "$1\u00a0");
+}
+
+/** 1 položka, 2 položky, 5 položek */
+export function plural(n: number, one: string, few: string, many: string): string {
+  return `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
+}
+
+/** Datum z účtenky je většinou RRRR-MM-DD; cokoli jiného se ukáže tak, jak je. */
+export function formatDate(date?: string): string {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date?.trim() ?? "");
+  return m ? `${Number(m[3])}. ${Number(m[2])}. ${m[1]}` : (date?.trim() ?? "");
 }
 
 /** Zobrazované jméno: když je prázdné, použije se štítek „Osoba A“. */

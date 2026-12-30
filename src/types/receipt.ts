@@ -1,3 +1,5 @@
+export type Step = "upload" | "people" | "assign" | "overview";
+
 export interface ReceiptItem {
   id: string;
   name: string;
@@ -35,4 +37,10 @@ export interface PersonSummary {
     splitCount: number;
   }[];
   total: number;
+}
+
+/** Účet, na který mají lidé platit. Jen v prohlížeči, nikdy na server. */
+export interface Account {
+  iban: string;
+  name: string;
 }

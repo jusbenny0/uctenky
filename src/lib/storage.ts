@@ -1,5 +1,5 @@
-import type { Person, ReceiptData, ReceiptItem } from "@/types/receipt";
-import type { Step } from "@/components/StepIndicator";
+import type { Account, Person, ReceiptData, ReceiptItem, Step } from "@/types/receipt";
+import { isValidIban } from "@/lib/account.mjs";
 
 // Z2: stav přežije refresh. Klíč a tvar podle docs/PLAN-2026-12-09.md.
 const KEY = "uctenky:v1";
@@ -102,5 +102,28 @@ export function clearState(): void {
     window.localStorage.removeItem(KEY);
   } catch {
     // ignorováno
+  }
+}
+
+// Účet má vlastní klíč: na rozdíl od rozdělané účtenky nevyprší a „Nový účet“ ho nesmaže.
+const ACCOUNT_KEY = "uctenky:ucet:v1";
+
+export function loadAccount(): Account | null {
+  try {
+    const v: unknown = JSON.parse(window.localStorage.getItem(ACCOUNT_KEY) || "null");
+    if (!v || typeof v !== "object") return null;
+    const { iban, name } = v as Record<string, unknown>;
+    return isValidIban(iban) && typeof name === "string" ? { iban, name } : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveAccount(account: Account | null): void {
+  try {
+    if (account) window.localStorage.setItem(ACCOUNT_KEY, JSON.stringify(account));
+    else window.localStorage.removeItem(ACCOUNT_KEY);
+  } catch {
+    // Bez úložiště účet vydrží jen do zavření stránky.
   }
 }

@@ -1,275 +1,252 @@
-import type { Person, ReceiptData } from "@/types/receipt";
-import { formatCurrency, personLabel, personLetter, summarize } from "@/lib/utils";
+import { encode } from "uqr";
+import type { Account, Person, ReceiptData } from "@/types/receipt";
+import { formatAccount } from "@/lib/account.mjs";
+import { formatCurrency, formatDate, monograms, personLabel, plural, summarize } from "@/lib/utils";
 
-type Summary = ReturnType<typeof summarize>;
-
-/** Text razítka: stejný v UI i na obrázku. */
-export function stampText(s: Pick<Summary, "isMatch" | "unassignedCount" | "difference">, currency: string): string {
-  if (s.isMatch) return "Všechno rozděleno";
-  if (s.unassignedCount > 0) {
-    const n = s.unassignedCount;
-    return `Nerozděleno: ${n} ${n === 1 ? "položka" : n < 5 ? "položky" : "položek"}`;
-  }
-  return `Nesedí o ${formatCurrency(Math.abs(s.difference), currency)}`;
-}
-
+/**
+ * Obrázky ke sdílení. Vždy světlé, aby šel QR přečíst a obrázek vypadal u všech stejně.
+ * Kreslí se dvakrát: poprvé jen na změření výšky, podruhé doopravdy.
+ */
 const W = 1080;
-const PULT = "#151617";
-const PULT_EDGE = "#2b2d2f";
-const PAPER = "#eef0ec";
-const INK = "#1b1c1e";
-const INK_SOFT = "#5b5e62";
-const RULE = "#b4b7b3";
-const RED = "#c4301c";
+const CARD_X = 48;
+const CARD_W = W - 2 * CARD_X;
+const PAD = 72;
+const X = CARD_X + PAD;
+const RIGHT = W - X;
+const INNER = RIGHT - X;
+const RADIUS = 60;
+const NOTCH = 26;
+const QR_TARGET = 500;
+const MAX_ITEMS = 12;
 
-const SANS = '"Anybody Variable", sans-serif';
-const MONO = '"Martian Mono Variable", monospace';
+const BG = "#eceef2";
+const CARD = "#ffffff";
+const INK = "#000000";
+const SOFT = "#66666c";
+const LINE = "#dcdce1";
+const FILL = "#ececf0";
+const RED = "#cf1322";
+const FONT = '-apple-system, BlinkMacSystemFont, "Inter", system-ui, "Segoe UI", Roboto, sans-serif';
 
-const PAPER_X = 80;
-const PAPER_W = W - 2 * PAPER_X;
-const PAD = 64;
-const INNER_X = PAPER_X + PAD;
-const INNER_W = PAPER_W - 2 * PAD;
-const TOOTH_W = 14;
-const TOOTH_H = 10;
+type Ctx = CanvasRenderingContext2D;
 
-/** Zkrátí text na danou šířku a přidá …. */
-function fit(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+function fit(ctx: Ctx, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
+  const chars = Array.from(text);
   let lo = 0;
-  let hi = text.length;
+  let hi = chars.length;
   while (lo < hi) {
     const mid = Math.ceil((lo + hi) / 2);
-    if (ctx.measureText(text.slice(0, mid).trimEnd() + "…").width <= maxWidth) lo = mid;
+    if (ctx.measureText(chars.slice(0, mid).join("").trimEnd() + "…").width <= maxWidth) lo = mid;
     else hi = mid - 1;
   }
-  return text.slice(0, lo).trimEnd() + "…";
+  return chars.slice(0, lo).join("").trimEnd() + "…";
 }
 
-function dots(ctx: CanvasRenderingContext2D, x1: number, x2: number, y: number, color: string) {
-  ctx.fillStyle = color;
-  for (let x = x1; x < x2; x += 8) ctx.fillRect(x, y, 2, 2);
-}
-
-function hline(ctx: CanvasRenderingContext2D, y: number, color: string, width: number, dash: number[] = []) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = width;
-  ctx.setLineDash(dash);
-  ctx.beginPath();
-  ctx.moveTo(INNER_X, y);
-  ctx.lineTo(INNER_X + INNER_W, y);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function paperPath(ctx: CanvasRenderingContext2D, top: number, bottom: number) {
-  const x0 = PAPER_X;
-  const x1 = PAPER_X + PAPER_W;
-  const teeth = Math.round(PAPER_W / TOOTH_W);
-  const step = PAPER_W / teeth;
-  ctx.beginPath();
-  ctx.moveTo(x0, top + TOOTH_H);
-  for (let i = 0; i < teeth; i++) {
-    ctx.lineTo(x0 + step * (i + 0.5), top);
-    ctx.lineTo(x0 + step * (i + 1), top + TOOTH_H);
-  }
-  ctx.lineTo(x1, bottom - TOOTH_H);
-  for (let i = teeth - 1; i >= 0; i--) {
-    ctx.lineTo(x0 + step * (i + 0.5), bottom);
-    ctx.lineTo(x0 + step * i, bottom - TOOTH_H);
-  }
-  ctx.closePath();
-}
-
-/** Nakreslí celé vyúčtování; vrací výšku obsahu. S `draw = false` jen měří. */
-function layout(ctx: CanvasRenderingContext2D, receipt: ReceiptData, people: Person[], draw: boolean): number {
-  const { currency, total } = receipt;
-  const sum = summarize(receipt, people);
-  const store = (receipt.storeName || "Účtenka").toUpperCase();
-  const top = 40;
-  let y = top + TOOTH_H + 72;
-
-  const text = (s: string, x: number, baseline: number, font: string, color: string, align: CanvasTextAlign = "left") => {
-    ctx.font = font;
-    ctx.fillStyle = color;
-    ctx.textAlign = align;
-    ctx.textBaseline = "alphabetic";
-    if (draw) ctx.fillText(s, x, baseline);
-  };
-
-  // Hlavička: štítek, obchod, datum
-  text("VYÚČTOVÁNÍ", W / 2, y, `500 22px ${MONO}`, INK_SOFT, "center");
-  y += 70;
-  let size = 60;
-  ctx.font = `800 ${size}px ${SANS}`;
-  while (size > 34 && ctx.measureText(store).width > INNER_W) {
-    size -= 2;
-    ctx.font = `800 ${size}px ${SANS}`;
-  }
-  text(fit(ctx, store, INNER_W), W / 2, y, `800 ${size}px ${SANS}`, INK, "center");
-  if (receipt.date) {
-    y += 46;
-    text(receipt.date, W / 2, y, `400 26px ${MONO}`, INK_SOFT, "center");
-  }
-
-  // Dvojitá čára
-  y += 40;
+/** QR vždy z celých bodů a s bílým okrajem 4 moduly, jinak ho čtečky po zmenšení ztrácejí. */
+function drawQr(ctx: Ctx, text: string, centerX: number, top: number, target: number, draw: boolean): number {
+  const { data, size } = encode(text, { ecc: "M", border: 4 });
+  const dot = Math.max(8, Math.floor(target / size));
+  const side = size * dot;
   if (draw) {
-    hline(ctx, y, INK, 3);
-    hline(ctx, y + 9, INK, 3);
+    const left = Math.round(centerX - side / 2);
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(left, top, side, side);
+    ctx.fillStyle = "#000000";
+    data.forEach((line, y) => line.forEach((on, x) => { if (on) ctx.fillRect(left + x * dot, top + y * dot, dot, dot); }));
   }
-  y += 9 + 56;
+  return side;
+}
 
-  // Lidé
-  const BOX = 56;
-  for (const s of sum.summaries) {
-    const amount = formatCurrency(s.total, currency);
-    ctx.font = `600 38px ${MONO}`;
-    const amountW = ctx.measureText(amount).width;
-    const nameX = INNER_X + BOX + 20;
-    const nameMax = INNER_W - BOX - 20 - amountW - 40;
-    ctx.font = `700 40px ${SANS}`;
-    const name = fit(ctx, personLabel(s.person.name, s.index), nameMax);
-    const nameW = ctx.measureText(name).width;
-    const base = y;
+class Pen {
+  constructor(readonly ctx: Ctx, readonly draw: boolean) {}
 
-    if (draw) {
-      ctx.fillStyle = INK;
-      ctx.fillRect(INNER_X, base - 40, BOX, BOX);
+  /** Napíše text, při nedostatku místa zmenší písmo až na `min` a pak zkrátí. Vrací šířku. */
+  text(s: string, x: number, y: number, size: number, o: { weight?: number; color?: string; align?: CanvasTextAlign; max?: number; min?: number } = {}): number {
+    const { ctx } = this;
+    const { weight = 400, color = INK, align = "left", max = INNER, min = size } = o;
+    const set = (px: number) => { ctx.font = `${weight} ${px}px ${FONT}`; ctx.letterSpacing = `${(-px * (px > 60 ? 0.03 : 0.012)).toFixed(2)}px`; };
+    let px = size;
+    set(px);
+    while (px > min && ctx.measureText(s).width > max) set((px -= 2));
+    const out = fit(ctx, s, max);
+    const width = ctx.measureText(out).width;
+    if (this.draw) {
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      ctx.textBaseline = "alphabetic";
+      ctx.fillText(out, x, y);
     }
-    text(personLetter(s.index), INNER_X + BOX / 2, base - 40 + 38, `600 28px ${MONO}`, PAPER, "center");
-    text(name, nameX, base, `700 40px ${SANS}`, INK);
-    text(amount, INNER_X + INNER_W, base, `600 38px ${MONO}`, INK, "right");
-    if (draw) dots(ctx, nameX + nameW + 14, INNER_X + INNER_W - amountW - 14, base - 4, INK_SOFT);
+    return width;
+  }
 
-    y = base + 18;
-    const itemX = nameX;
-    const itemRight = INNER_X + INNER_W;
-    if (s.items.length === 0) {
-      y += 24;
-      text("nic nepřiřazeno", itemX, y, `400 22px ${MONO}`, INK_SOFT);
-      y += 10;
-    } else {
-      for (const { item, sharePrice, splitCount } of s.items) {
-        y += 36;
-        const price = formatCurrency(sharePrice, currency);
-        const frac = splitCount > 1 ? `1/${splitCount}` : "";
-        ctx.font = `400 22px ${MONO}`;
-        const priceW = ctx.measureText(price).width;
-        const fracW = frac ? ctx.measureText(frac).width + 14 : 0;
-        const nm = fit(ctx, item.name, itemRight - itemX - priceW - fracW - 30);
-        const nmW = ctx.measureText(nm).width;
-        text(nm, itemX, y, `400 22px ${MONO}`, INK_SOFT);
-        if (frac) text(frac, itemX + nmW + 14, y, `400 22px ${MONO}`, INK_SOFT);
-        text(price, itemRight, y, `400 22px ${MONO}`, INK_SOFT, "right");
-        if (draw) dots(ctx, itemX + nmW + fracW + 12, itemRight - priceW - 12, y - 3, RULE);
-      }
+  avatar(text: string, cx: number, cy: number, r: number) {
+    if (this.draw) {
+      this.ctx.fillStyle = FILL;
+      this.ctx.beginPath();
+      this.ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      this.ctx.fill();
     }
-    y += 76;
+    this.text(text, cx, cy + r * 0.29, Math.round(r * 0.8), { weight: 600, align: "center" });
   }
 
-  // Čárkovaná čára a součty
-  y -= 30;
-  if (draw) hline(ctx, y, INK_SOFT, 2, [10, 8]);
-  y += 54;
-
-  const row = (label: string, value: string, font: string, color: string) => {
-    ctx.font = font;
-    const vw = ctx.measureText(value).width;
-    const lw = ctx.measureText(label).width;
-    text(label, INNER_X, y, font, color);
-    text(value, INNER_X + INNER_W, y, font, color, "right");
-    if (draw) dots(ctx, INNER_X + lw + 14, INNER_X + INNER_W - vw - 14, y - 4, RULE);
-    y += 44;
-  };
-  row("Rozděleno", formatCurrency(sum.assigned, currency), `400 28px ${MONO}`, INK);
-  row("Na účtence", formatCurrency(total, currency), `600 28px ${MONO}`, INK);
-  if (!sum.isMatch) {
-    row(sum.difference > 0 ? "Chybí rozdělit" : "Rozděleno navíc", formatCurrency(Math.abs(sum.difference), currency), `400 28px ${MONO}`, RED);
+  line(y: number, from = X) {
+    if (!this.draw) return;
+    this.ctx.fillStyle = LINE;
+    this.ctx.fillRect(from, y, RIGHT - from, 2);
   }
 
-  // Razítko
-  y += 36;
-  const stamp = stampText(sum, currency).toUpperCase();
-  let sf = 34;
-  ctx.font = `700 ${sf}px ${SANS}`;
-  while (sf > 20 && ctx.measureText(stamp).width > INNER_W - 100) {
-    sf -= 2;
-    ctx.font = `700 ${sf}px ${SANS}`;
-  }
-  const label = fit(ctx, stamp, INNER_W - 100);
-  const tw = ctx.measureText(label).width;
-  const bw = tw + 72;
-  const bh = sf + 52;
-  const cy = y + bh / 2 + 10;
-  if (draw) {
-    const color = sum.isMatch ? INK : RED;
+  /** Perforace přes celou kartu s výřezy po stranách, jako lístek ve Walletu. */
+  tear(y: number) {
+    if (!this.draw) return;
+    const { ctx } = this;
     ctx.save();
-    ctx.translate(W / 2, cy);
-    ctx.rotate((-4 * Math.PI) / 180);
-    ctx.strokeStyle = color;
-    ctx.lineWidth = 5;
-    ctx.strokeRect(-bw / 2, -bh / 2, bw, bh);
+    ctx.strokeStyle = LINE;
+    ctx.lineWidth = 4;
+    ctx.lineCap = "round";
+    ctx.setLineDash([2, 14]);
+    ctx.beginPath();
+    ctx.moveTo(CARD_X + NOTCH + 20, y);
+    ctx.lineTo(CARD_X + CARD_W - NOTCH - 20, y);
+    ctx.stroke();
     ctx.restore();
+    ctx.fillStyle = BG;
+    for (const x of [CARD_X, CARD_X + CARD_W]) {
+      ctx.beginPath();
+      ctx.arc(x, y, NOTCH, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
-  if (draw) {
-    ctx.save();
-    ctx.translate(W / 2, cy);
-    ctx.rotate((-4 * Math.PI) / 180);
-    text(label, 0, sf * 0.36, `700 ${sf}px ${SANS}`, sum.isMatch ? INK : RED, "center");
-    ctx.restore();
-  }
-  y += bh + 90;
-
-  text("uctenky.bmq.cz", W / 2, y, `400 20px ${MONO}`, INK_SOFT, "center");
-  y += 56;
-
-  const paperBottom = y;
-  return paperBottom + 40;
 }
 
-export async function renderBillPng({ receipt, people }: { receipt: ReceiptData; people: Person[] }): Promise<Blob> {
-  try {
-    await Promise.all([
-      document.fonts.load('700 40px "Anybody Variable"'),
-      document.fonts.load('800 40px "Anybody Variable"'),
-      document.fonts.load('400 24px "Martian Mono Variable"'),
-      document.fonts.load('600 24px "Martian Mono Variable"'),
-    ]);
-    await document.fonts.ready;
-  } catch {
-    /* fonty nejsou k dispozici, použijí se náhradní */
+function accountBlock(pen: Pen, y: number, account: Account): number {
+  const mid = W / 2;
+  y += 44;
+  pen.text(formatAccount(account.iban), mid, y, 48, { weight: 600, align: "center", min: 30 });
+  if (account.name) {
+    y += 50;
+    pen.text(account.name, mid, y, 34, { color: SOFT, align: "center" });
   }
+  return y;
+}
 
+async function render(body: (pen: Pen) => number): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = W;
-  canvas.height = 2000;
+  const probe = canvas.getContext("2d");
+  if (!probe) throw new Error("Canvas není k dispozici");
+  const cardBottom = Math.round(body(new Pen(probe, false)));
+  canvas.height = cardBottom + 112;
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = BG;
+  ctx.fillRect(0, 0, W, canvas.height);
+  ctx.fillStyle = CARD;
+  ctx.beginPath();
+  ctx.roundRect(CARD_X, CARD_X, CARD_W, cardBottom - CARD_X, RADIUS);
+  ctx.fill();
+  const pen = new Pen(ctx, true);
+  body(pen);
+  pen.text("uctenky.bmq.cz", W / 2, cardBottom + 66, 28, { color: SOFT, align: "center" });
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Export obrázku selhal"))), "image/png"));
+}
+
+/** Obrázek pro jednoho člověka: kolik platí, za co, kam. `spayd` jen když QR jde vytvořit. */
+export function renderPersonPng({ receipt, people, index, account, spayd }: { receipt: ReceiptData; people: Person[]; index: number; account: Account | null; spayd: string | null }): Promise<Blob> {
+  const s = summarize(receipt, people).summaries[index];
+  const mid = W / 2;
+  return render((pen) => {
+    let y = CARD_X + 72 + 60;
+    pen.avatar(monograms(people)[index], mid, y, 60);
+    y += 60 + 62;
+    pen.text(personLabel(s.person.name, index), mid, y, 42, { weight: 500, align: "center" });
+    y += 136;
+    pen.text(formatCurrency(s.total, receipt.currency), mid, y, 128, { weight: 700, align: "center", min: 72 });
+    y += 68;
+    // Dlouhý název obchodu by datum uříznul, proto pak jde na vlastní řádek.
+    const store = receipt.storeName || "Účtenka";
+    const date = formatDate(receipt.date);
+    const lines = date && store.length + date.length > 44 ? [store, date] : [[store, date].filter(Boolean).join(" · ")];
+    lines.forEach((l, i) => pen.text(l, mid, (y += i * 48), 34, { color: SOFT, align: "center", min: 28 }));
+    y += 56;
+
+    const shown = s.items.length > MAX_ITEMS ? s.items.slice(0, MAX_ITEMS - 1) : s.items;
+    shown.forEach(({ item, sharePrice, splitCount }, i) => {
+      if (i > 0) pen.line(y);
+      y += 54;
+      const priceW = pen.text(formatCurrency(sharePrice, receipt.currency), RIGHT, y, 34, { align: "right" });
+      const part = splitCount > 1 ? ` 1/${splitCount}` : "";
+      const partW = part ? 70 : 0;
+      const nameW = pen.text(item.name, X, y, 34, { max: INNER - priceW - partW - 36 });
+      if (part) pen.text(part, X + nameW + 10, y, 28, { color: SOFT });
+      y += 28;
+    });
+    const rest = s.items.slice(shown.length);
+    if (rest.length > 0) {
+      pen.line(y);
+      y += 54;
+      pen.text(formatCurrency(rest.reduce((a, r) => a + Math.round(r.sharePrice * 100), 0) / 100, receipt.currency), RIGHT, y, 34, { align: "right", color: SOFT });
+      pen.text(`${rest.length < 5 ? "Další" : "Dalších"} ${plural(rest.length, "položka", "položky", "položek")}`, X, y, 34, { color: SOFT });
+      y += 28;
+    }
+    if (!account || s.total <= 0) return y + 40;
+
+    y += 44;
+    pen.tear(y);
+    y += 36;
+    if (spayd) {
+      const side = drawQr(pen.ctx, spayd, mid, Math.round(y), QR_TARGET, pen.draw);
+      y += side + 14;
+      pen.text("QR Platba", mid, y + 4, 28, { color: SOFT, align: "center" });
+      y += 34;
+    } else y += 30;
+    return accountBlock(pen, y, account) + 64;
+  });
+}
+
+/** Společný obrázek: kdo kolik platí. */
+export function renderPartyPng({ receipt, people, account }: { receipt: ReceiptData; people: Person[]; account: Account | null }): Promise<Blob> {
+  const sum = summarize(receipt, people);
+  const short = monograms(people);
+  const mid = W / 2;
+  return render((pen) => {
+    let y = CARD_X + 122;
+    pen.text(receipt.storeName || "Účtenka", mid, y, 42, { weight: 500, align: "center", min: 34 });
+    y += 134;
+    pen.text(formatCurrency(receipt.total, receipt.currency), mid, y, 128, { weight: 700, align: "center", min: 72 });
+    if (receipt.date) {
+      y += 66;
+      pen.text(formatDate(receipt.date), mid, y, 34, { color: SOFT, align: "center" });
+    }
+    y += 52;
+    sum.summaries.forEach((s, i) => {
+      if (i > 0) pen.line(y, X + 112);
+      y += 62;
+      pen.avatar(short[i], X + 42, y, 42);
+      const w = pen.text(formatCurrency(s.total, receipt.currency), RIGHT, y + 14, 42, { weight: 600, align: "right" });
+      pen.text(personLabel(s.person.name, i), X + 112, y + 14, 42, { max: INNER - 112 - w - 32 });
+      y += 62;
+    });
+    if (!sum.isMatch) {
+      pen.line(y);
+      y += 68;
+      const w = pen.text(formatCurrency(Math.abs(sum.difference), receipt.currency), RIGHT, y, 38, { weight: 600, color: RED, align: "right" });
+      pen.text(sum.difference > 0 ? "Zbývá rozdělit" : "Rozděleno navíc", X, y, 38, { color: RED, max: INNER - w - 32 });
+      y += 30;
+    }
+    if (!account) return y + 28;
+    y += 36;
+    pen.tear(y);
+    return accountBlock(pen, y + 56, account) + 64;
+  });
+}
+
+/** Samotný QR na uložení do telefonu. */
+export async function renderQrPng(spayd: string): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  const { size } = encode(spayd, { ecc: "M", border: 4 });
+  canvas.width = canvas.height = size * 16;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas není k dispozici");
-
-  const height = layout(ctx, receipt, people, false);
-  canvas.height = height;
-  const c = canvas.getContext("2d")!;
-
-  c.fillStyle = PULT;
-  c.fillRect(0, 0, W, height);
-  c.strokeStyle = PULT_EDGE;
-  c.lineWidth = 2;
-  c.strokeRect(12, 12, W - 24, height - 24);
-
-  paperPath(c, 40, height - 40);
-  c.save();
-  c.shadowColor = "rgba(0,0,0,0.5)";
-  c.shadowBlur = 24;
-  c.shadowOffsetY = 6;
-  c.fillStyle = PAPER;
-  c.fill();
-  c.restore();
-
-  layout(c, receipt, people, true);
-
-  return new Promise((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Export obrázku selhal"))), "image/png");
-  });
+  drawQr(ctx, spayd, canvas.width / 2, 0, canvas.width, true);
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Export QR selhal"))), "image/png"));
 }
