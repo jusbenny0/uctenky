@@ -5,9 +5,10 @@ import { Check, CircleAlert } from "lucide-react";
 import type { Account, Person, ReceiptData } from "@/types/receipt";
 import { buildSpayd } from "@/lib/spayd.mjs";
 import { encodePayment } from "@/lib/pay-link.mjs";
+import { renderedFor } from "@/lib/rendered.mjs";
 import { renderPartyPng, renderPersonPng } from "@/lib/share-image";
 import { download, share, slug, useCanShareFiles } from "@/lib/share";
-import { personLabel, summarize } from "@/lib/utils";
+import { formatCurrency, hasCents, keepTogether, personLabel, summarize } from "@/lib/utils";
 import { AccountRow, copyText } from "./ui";
 
 interface ShareViewProps {
@@ -23,13 +24,14 @@ interface ShareViewProps {
 /** Ukáže přesně ten obrázek, který odejde, a pod ním způsoby, jak ho poslat. */
 export function ShareView({ receipt, people, index, account, issue, onAccount }: ShareViewProps) {
   const canShareFiles = useCanShareFiles();
-  const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
-  const [failed, setFailed] = useState(false);
   const [done, setDone] = useState<"image" | "copy" | "link" | null>(null);
 
   const isPerson = index >= 0;
   const name = isPerson ? personLabel(people[index].name, index) : "";
   const store = receipt.storeName || "Účtenka";
+
+  const shares = isPerson ? summarize(receipt, people).summaries[index].items : [];
+  const cents = hasCents(shares.map((s) => s.sharePrice));
 
   const payment = useMemo(() => {
     if (!isPerson || !account) return null;
@@ -39,18 +41,20 @@ export function ShareView({ receipt, people, index, account, issue, onAccount }:
   }, [isPerson, account, receipt, people, index, store, name]);
 
   // Obrázek se kreslí předem, aby se sdílení otevřelo hned po klepnutí (Safari jinak odmítne).
+  const request = useMemo(() => ({ receipt, people, index, account, payment }), [receipt, people, index, account, payment]);
+  const [last, setLast] = useState<{ request: typeof request; result: { blob: Blob; url: string } | null } | null>(null);
+  const { image, failed } = renderedFor(last, request);
   useEffect(() => {
+    const { payment: pay, ...rest } = request;
     let url: string | null = null;
     let active = true;
-    const job = isPerson
-      ? renderPersonPng({ receipt, people, index, account, spayd: payment && buildSpayd(payment) })
-      : renderPartyPng({ receipt, people, account });
+    const job = rest.index >= 0 ? renderPersonPng({ ...rest, spayd: pay && buildSpayd(pay) }) : renderPartyPng(rest);
     job.then(
-      (blob) => { if (active) { url = URL.createObjectURL(blob); setFailed(false); setImage({ blob, url }); } },
-      () => { if (active) setFailed(true); },
+      (blob) => { if (active) { url = URL.createObjectURL(blob); setLast({ request, result: { blob, url } }); } },
+      () => { if (active) setLast({ request, result: null }); },
     );
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
-  }, [isPerson, receipt, people, index, account, payment]);
+  }, [request]);
 
   const flash = (what: "image" | "copy" | "link") => { setDone(what); setTimeout(() => setDone(null), 1800); };
   const fileName = `${slug(isPerson ? `${store} ${name}` : store)}.png`;
@@ -90,7 +94,20 @@ export function ShareView({ receipt, people, index, account, issue, onAccount }:
         ) : failed ? <p className="text-red">Obrázek se nepovedlo vytvořit.</p> : <span className="spinner" aria-label="Připravuji obrázek" />}
       </div>
 
-      <div className="sticky bottom-0 mt-4 space-y-2.5 bg-bg pt-1">
+      {shares.length > 0 && (
+        <ul className="group mt-4" aria-label="Položky">
+          {shares.map(({ item, sharePrice, splitCount }) => (
+            <li key={item.id}>
+              <div className="row">
+                <span className="min-w-0 flex-1 [overflow-wrap:break-word]">{keepTogether(item.name)}{splitCount > 1 && <span className="text-ink-2"> 1/{splitCount}</span>}</span>
+                <span className="num">{formatCurrency(sharePrice, receipt.currency, cents)}</span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <div className="dock mt-4 space-y-2.5">
         {!account && (
           <div className="group"><AccountRow account={null} onClick={onAccount} /></div>
         )}

@@ -90,10 +90,9 @@ export function BillScreen({ receipt, people, account, photo, onAccount, onBack,
           <ul className="bill torn">
             {sum.summaries.map((s, i) => (
               <li key={s.person.id}>
-                <button type="button" className="row min-h-[68px]" onClick={() => setTarget(s.person.id)}>
-                  <span className="min-w-0 flex-1 text-[20px] leading-tight [overflow-wrap:anywhere]">{personLabel(s.person.name, i)}</span>
-                  <span className="num text-[20px] font-semibold">{formatCurrency(s.total, currency, cents)}</span>
-                  <Chevron />
+                <button type="button" className="row min-h-[68px] flex-wrap !gap-y-0" onClick={() => setTarget(s.person.id)}>
+                  <span className="min-w-0 shrink grow basis-[min-content] text-[20px] leading-tight [overflow-wrap:break-word]">{personLabel(s.person.name, i)}</span>
+                  <span className="ml-auto flex items-center gap-3"><span className="num text-[20px] font-semibold">{formatCurrency(s.total, currency, cents)}</span><Chevron /></span>
                 </button>
               </li>
             ))}

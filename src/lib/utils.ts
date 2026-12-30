@@ -2,6 +2,7 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { Person, PersonSummary, ReceiptData } from "@/types/receipt";
 import { splitHalireEvenly } from "@/lib/split.mjs";
+import { isRounding } from "@/lib/price.mjs";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -79,7 +80,7 @@ export function summarize(receipt: ReceiptData, people: Person[]) {
   const assignedHalire = receipt.items
     .filter((it) => it.assignedTo.length > 0)
     .reduce((s, it) => s + Math.round(it.price * 100), 0);
-  const unassignedCount = receipt.items.filter((it) => it.assignedTo.length === 0).length;
+  const unassignedCount = receipt.items.filter((it) => it.assignedTo.length === 0 && Math.round(it.price * 100) !== 0).length;
   const differenceHalire = totalHalire - assignedHalire;
 
   return {
@@ -87,6 +88,6 @@ export function summarize(receipt: ReceiptData, people: Person[]) {
     assigned: assignedHalire / 100,
     unassignedCount,
     difference: differenceHalire / 100,
-    isMatch: Math.abs(differenceHalire) <= 5,
+    isMatch: unassignedCount === 0 && isRounding(differenceHalire),
   };
 }

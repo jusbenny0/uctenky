@@ -179,6 +179,10 @@ button:disabled { cursor: default; }
 
   .preview { animation: print-in 0.45s var(--ease); }
 
+  /* Tlačítka pod dlouhým seznamem: sahají až ke spodní hraně, aby pod nimi řádky neprosvítaly */
+  .dock { --edge: max(20px, env(safe-area-inset-bottom)); position: sticky; bottom: 0; background: var(--bg); padding: 10px 0 var(--edge); }
+  .sheet .dock { bottom: calc(-1 * var(--edge)); margin-bottom: calc(-1 * var(--edge)); }
+
   .spinner { width: 26px; height: 26px; border-radius: 50%; border: 3px solid var(--fill-2); border-top-color: var(--ink-2); animation: spin 0.8s linear infinite; }
 
   .enter { animation: push-in 0.38s var(--ease); }

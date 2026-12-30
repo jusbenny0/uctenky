@@ -12,7 +12,7 @@ const IBAN_LENGTH = {
   HU: 28, IE: 22, IT: 27, LI: 21, LT: 20, LU: 20, LV: 21, MT: 31, NL: 18, NO: 15, PL: 28, PT: 25, RO: 24, SE: 24, SI: 19, SK: 24,
 };
 
-/** Jen běžné banky; název slouží jako kontrola pro člověka, neznámý kód není chyba. */
+/** Kódy podle číselníku ČNB z prosince 2026. Seznam se mění, proto neznámý kód jen upozorní a uložit jde. */
 const BANKS = {
   "0100": "Komerční banka",
   "0300": "ČSOB",
@@ -20,15 +20,48 @@ const BANKS = {
   "0710": "ČNB",
   "0800": "Česká spořitelna",
   "2010": "Fio banka",
+  "2060": "Citfin",
   "2070": "TRINITY BANK",
+  "2100": "ČSOB Hypoteční banka",
+  "2200": "Peněžní dům",
+  "2220": "Artesa",
   "2250": "Banka CREDITAS",
+  "2600": "Citibank Europe",
   "2700": "UniCredit Bank",
   "3030": "Air Bank",
+  "3060": "PKO BP",
+  "3500": "ING Bank",
+  "4300": "Národní rozvojová banka",
   "5500": "Raiffeisenbank",
   "5800": "J&T Banka",
   "6000": "PPF banka",
+  "6200": "COMMERZBANK",
   "6210": "mBank",
+  "6300": "BNP Paribas",
   "6363": "Partners Banka",
+  "6600": "Banking Circle",
+  "6700": "Všeobecná úverová banka",
+  "6800": "Sberbank CZ",
+  "7101": "Penta Bank",
+  "7910": "Deutsche Bank",
+  "7950": "Raiffeisen stavební spořitelna",
+  "7960": "ČSOB Stavební spořitelna",
+  "7970": "MONETA Stavební Spořitelna",
+  "7990": "Modrá pyramida stavební spořitelna",
+  "8030": "Volksbank Raiffeisenbank Nordoberpfalz",
+  "8040": "Oberbank",
+  "8060": "Stavební spořitelna České spořitelny",
+  "8090": "Česká exportní banka",
+  "8150": "HSBC Continental Europe",
+  "8198": "FAS finance company",
+  "8220": "Payment execution",
+  "8250": "Bank of China (CEE)",
+  "8255": "Bank of Communications Co.",
+  "8265": "Industrial and Commercial Bank of China Limited",
+  "8500": "Multitude Bank",
+  "8610": "Devizová burza",
+  "8620": "Comgate",
+  "8660": "PAYMONT",
 };
 
 /** @param {string} digits @param {number[]} weights */
@@ -111,4 +144,9 @@ export function formatAccount(iban) {
 export function bankName(iban) {
   if (!iban.startsWith("CZ")) return null;
   return /** @type {Record<string, string>} */ (BANKS)[iban.slice(4, 8)] ?? null;
+}
+
+/** Upozornění na neznámý kód české banky, jinak null. @param {string} iban @returns {string | null} */
+export function bankWarning(iban) {
+  return iban.startsWith("CZ") && !bankName(iban) ? `Kód banky ${iban.slice(4, 8)} neznáme, možná je v něm překlep.` : null;
 }

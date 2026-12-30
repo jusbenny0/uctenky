@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check, Plus } from "lucide-react";
 import type { Person, ReceiptData, ReceiptItem } from "@/types/receipt";
 import { cn, formatCurrency, hasCents, keepTogether, personLabel, summarize } from "@/lib/utils";
+import { flipSign, isRounding, parsePrice } from "@/lib/price.mjs";
 import { Chevron, Screen, Sheet, useIsDesktop, useSheetClose } from "./ui";
 import { SideHead } from "./ReceiptSide";
 
@@ -19,13 +20,8 @@ interface ItemsScreenProps {
   onContinue: () => void;
 }
 
-const MISMATCH_THRESHOLD_HALIRE = 100; // Do koruny je to zaokrouhlení, ne chyba.
 const EVERYONE = "all";
 
-const parsePrice = (text: string): number | null => {
-  const value = parseFloat(text.replace(/\s/g, "").replace(",", "."));
-  return Number.isFinite(value) && value >= 0 ? Math.round(value * 100) / 100 : null;
-};
 const priceText = (n: number) => String(n).replace(".", ",");
 
 function ItemForm({ item, onSave, onDelete }: { item: ReceiptItem | null; onSave: (name: string, price: number) => void; onDelete: () => void }) {
@@ -37,14 +33,15 @@ function ItemForm({ item, onSave, onDelete }: { item: ReceiptItem | null; onSave
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        const value = parsePrice(price);
+        const value = parsePrice(price, { negative: true });
         if (value === null) { setBad(true); return; }
         close(() => onSave(name.trim() || item?.name || "Položka", value));
       }}
     >
       <div className="group">
         <label className="row"><span className="row-label w-16">Název</span><input data-autofocus={item ? undefined : true} value={name} onChange={(e) => setName(e.target.value)} placeholder="Spropitné" className="input" autoComplete="off" /></label>
-        <label className="row"><span className="row-label w-16">Cena</span><input value={price} onChange={(e) => { setPrice(e.target.value); setBad(false); }} inputMode="decimal" placeholder="0" className="input" autoComplete="off" aria-invalid={bad} /></label>
+        <div className="row !pr-1"><label className="flex min-w-0 flex-1 items-center gap-3"><span className="row-label w-16">Cena</span><input value={price} onChange={(e) => { setPrice(e.target.value); setBad(false); }} inputMode="decimal" placeholder="0" className="input" autoComplete="off" aria-invalid={bad} /></label>
+          <button type="button" className="nav-btn text-[22px]" onClick={() => { setPrice(flipSign(price)); setBad(false); }} aria-label="Změnit znaménko ceny" aria-pressed={/^-/.test(price)}>±</button></div>
       </div>
       {bad && <p role="alert" className="note text-red">Zadejte cenu jako číslo.</p>}
       <button type="submit" className="btn btn-main mt-5">{item ? "Uložit" : "Přidat"}</button>
@@ -95,7 +92,7 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
 
   const itemsHalire = items.reduce((s, it) => s + Math.round(it.price * 100), 0);
   const diffHalire = Math.round(total * 100) - itemsHalire;
-  const mismatch = Math.abs(diffHalire) > MISMATCH_THRESHOLD_HALIRE;
+  const mismatch = !isRounding(diffHalire);
   const diffText = formatCurrency(Math.abs(diffHalire) / 100, currency);
   const newItem = (name: string, price: number): ReceiptItem => ({ id: `item-${crypto.randomUUID()}`, name, price, quantity: 1, assignedTo: [] });
 

@@ -4,9 +4,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { encode } from "uqr";
 import jsQR from "jsqr";
-import { bankName, formatAccount, isValidIban, parseAccount } from "../src/lib/account.mjs";
+import { bankName, bankWarning, formatAccount, isValidIban, parseAccount } from "../src/lib/account.mjs";
 import { buildSpayd, isCzk, spaydText } from "../src/lib/spayd.mjs";
 import { decodePayment, encodePayment } from "../src/lib/pay-link.mjs";
+import { flipSign, isRounding, parsePrice } from "../src/lib/price.mjs";
+import { renderedFor } from "../src/lib/rendered.mjs";
+import { splitHalireEvenly } from "../src/lib/split.mjs";
 
 const IBAN = "CZ6508000000192000145399";
 const iban = (input) => { const r = parseAccount(input); return r.ok ? r.iban : null; };
@@ -120,4 +123,40 @@ test("text z odkazu je jen krátký prostý text", () => {
   assert.equal(p.message, "a b c");
   assert.equal(p.payee.length, 60);
   assert.equal(p.store, "<img src=x onerror=alert(1)>"); // vypisuje se jako text, ne jako HTML
+});
+
+test("neznámý kód banky upozorní, ale uložit jde", () => {
+  for (const code of ["0880", "9999"]) {
+    const r = parseAccount(`19-2000145399/${code}`);
+    assert.ok(r.ok);
+    assert.match(bankWarning(r.iban), new RegExp(`${code}.*překlep`));
+  }
+  assert.equal(bankWarning(IBAN), null);
+  assert.equal(bankWarning("DE89370400440532013000"), null);
+});
+
+test("cena včetně slevy", () => {
+  assert.equal(parsePrice("1 084,50"), 1084.5);
+  for (const t of ["-50", "−50", "– 50,00"]) assert.equal(parsePrice(t, { negative: true }), -50, t);
+  assert.equal(parsePrice("-50"), null);
+  assert.equal(parsePrice("abc", { negative: true }), null);
+  assert.equal(parsePrice("-", { negative: true }), null);
+  assert.equal(flipSign("50"), "-50");
+  assert.equal(flipSign("−50"), "50");
+  assert.equal(splitHalireEvenly(-5000, 3).reduce((a, b) => a + b, 0), -5000);
+});
+
+test("rozdíl do koruny je zaokrouhlení", () => {
+  assert.ok(isRounding(100) && isRounding(-100) && isRounding(0));
+  assert.ok(!isRounding(101) && !isRounding(-101));
+});
+
+test("starý obrázek po změně zadání nejde poslat", () => {
+  const before = { account: "starý" };
+  const after = { account: "nový" };
+  const done = { request: before, result: "obrázek" };
+  assert.deepEqual(renderedFor(null, before), { image: null, failed: false });
+  assert.deepEqual(renderedFor(done, before), { image: "obrázek", failed: false });
+  assert.deepEqual(renderedFor(done, after), { image: null, failed: false }); // nový se ještě kreslí
+  assert.deepEqual(renderedFor({ request: after, result: null }, after), { image: null, failed: true }); // nový se nepovedl
 });

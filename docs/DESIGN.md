@@ -43,7 +43,7 @@ Na oranžové je vždy tmavý text (kontrast 6 : 1), nikdy bílý (3 : 1).
 1. **Účtenky**: logo přes obrazovku, papír visí z horní hrany. Vyfotit nebo vybrat. Rozdělaná účtenka je nad tlačítky.
 2. **Kdo platí?**: jména, Enter přidá dalšího.
 3. **Kdo co měl?**: nahoře ústřižek pro každého se jménem a částkou, vybraný je delší a oranžový. Klepnutí na řádek mu položku dá nebo vezme. „Upravit“ přepne na úpravu položek a součtu.
-4. **Vyúčtování**: celkem, lidé a částky, číslo účtu. Klepnutí na člověka otevře list s obrázkem, který odejde.
+4. **Vyúčtování**: celkem, lidé a částky, číslo účtu. Klepnutí na člověka otevře list s obrázkem, který odejde, a pod ním všechny jeho položky (na obrázku nejvýš 12 řádků). Rozdíl do 1 Kč je zaokrouhlení a nehlásí se.
 5. **Platba** (`/platba`): pro toho, kdo platí. Částka, QR a řádky ke zkopírování.
 
 Na telefonu se vedlejší věci otevírají v listu zespodu, který jde stáhnout prstem. Od 1024 px je vlevo panel (účtenka, lidé, částky) a vpravo obsah; listy jsou okna uprostřed.

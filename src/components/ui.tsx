@@ -73,8 +73,11 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog || dialog.open) return;
+    const opener = document.activeElement;
     dialog.showModal();
     dialog.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+    // Dialog zmizí ze stránky bez close(), prohlížeč by proto fokus na řádek sám nevrátil.
+    return () => { if (opener instanceof HTMLElement) setTimeout(() => { if (opener.isConnected && (!document.activeElement || document.activeElement === document.body)) opener.focus({ preventScroll: true }); }); };
   }, []);
 
   // Klávesnice na iPhonu stránku nezmenší, list se nad ni musí zvednout sám.

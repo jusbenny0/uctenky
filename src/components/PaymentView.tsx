@@ -71,6 +71,7 @@ export function PaymentView() {
         {payment.message && <CopyRow label="Zpráva" value={payment.message} />}
         {payment.payee && <div className="row"><span className="min-w-0"><span className="block text-[13px] text-ink-2">Příjemce</span><span className="block [overflow-wrap:anywhere]">{payment.payee}</span></span></div>}
       </div>
+      <p className="note text-ink-2">Údaje zadal odesílatel, zkontrolujte účet.</p>
       {spayd && (
         <button type="button" className="btn btn-main mt-5" onClick={save} disabled={!qr}>
           {saved ? <><Check className="h-5 w-5" strokeWidth={2.4} aria-hidden="true" /> Uloženo</> : "Uložit QR kód"}
