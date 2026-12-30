@@ -1,7 +1,9 @@
 import { encode } from "uqr";
 import type { Account, Person, ReceiptData } from "@/types/receipt";
 import { formatAccount } from "@/lib/account.mjs";
-import { formatCurrency, formatDate, hasCents, personLabel, plural, summarize } from "@/lib/utils";
+import { formatCurrency, formatDate, hasCents, payHalire, personLabel, plural, summarize } from "@/lib/utils";
+import { rateNote } from "@/lib/currency.mjs";
+import { isCzk } from "@/lib/spayd.mjs";
 
 /**
  * Obrázky ke sdílení: účtenka z tiskárny, která visí z horní hrany jako v logu.
@@ -216,12 +218,15 @@ export function renderPersonPng({ receipt, people, index, account, spayd }: { re
   const s = summarize(receipt, people).summaries[index];
   const name = personLabel(s.person.name, index);
   const { currency } = receipt;
+  const rate = isCzk(currency) ? undefined : receipt.rate;
+  const koruny = rate && s.total > 0 ? payHalire(s.total, receipt) : null;
   return render([name, receipt.storeName, currency, account?.name, ...s.items.map((i) => i.item.name)].join(""), (pen) => {
     let y = heading(pen, 92, receipt);
     y += 112;
     pen.text(name, X, y, 52, { weight: 700, min: 34 });
     y += 164;
     pen.amount(formatCurrency(s.total, currency), y);
+    if (rate && koruny !== null) pen.text(`${formatCurrency(koruny / 100)} · ${rateNote(rate, currency)}`, X, (y += 84), 36, { min: 24 });
     y += 56;
     pen.bars(y);
     y += 24 + 22;
@@ -252,12 +257,14 @@ export function renderPersonPng({ receipt, people, index, account, spayd }: { re
 export function renderPartyPng({ receipt, people, account }: { receipt: ReceiptData; people: Person[]; account: Account | null }): Promise<Blob> {
   const sum = summarize(receipt, people);
   const { currency } = receipt;
+  const rate = isCzk(currency) ? undefined : receipt.rate;
   return render([receipt.storeName, currency, account?.name, ...people.map((p) => p.name)].join(""), (pen) => {
     let y = heading(pen, 92, receipt);
     y += 176;
     pen.amount(formatCurrency(receipt.total, currency), y);
     // Součet lidí se od účtenky liší jen zaokrouhlením na koruny.
-    if (sum.isMatch && sum.difference !== 0) pen.text("zaokrouhleno", X, (y += 52), 28, { color: SOFT });
+    const notes = [sum.isMatch && sum.difference !== 0 && "zaokrouhleno", rate && rateNote(rate, currency)].filter(Boolean);
+    if (notes.length > 0) pen.text(notes.join(" · "), X, (y += rate ? 74 : 52), 28, { color: SOFT });
     y += 56;
     pen.bars(y);
     y += 24 + 20;
@@ -265,6 +272,8 @@ export function renderPartyPng({ receipt, people, account }: { receipt: ReceiptD
     sum.summaries.forEach((s, i) => {
       y += 72;
       y = columns(pen, y, personLabel(s.person.name, i), formatCurrency(s.total, currency, cents), 44, { weight: 700 });
+      const koruny = rate && s.total > 0 ? payHalire(s.total, receipt) : null;
+      if (koruny) pen.text(formatCurrency(koruny / 100), RIGHT, (y += 44), 32, { color: SOFT, align: "right" });
     });
     if (!sum.isMatch) {
       y += 72;

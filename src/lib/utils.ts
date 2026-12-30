@@ -3,6 +3,8 @@ import { twMerge } from "tailwind-merge";
 import type { Person, PersonSummary, ReceiptData } from "@/types/receipt";
 import { splitHalireEvenly } from "@/lib/split.mjs";
 import { isRounding } from "@/lib/price.mjs";
+import { isRate, toHalire } from "@/lib/currency.mjs";
+import { isCzk } from "@/lib/spayd.mjs";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -44,6 +46,13 @@ export function hasCents(amounts: number[]): boolean {
 export function formatCurrency(amount: number, currency = "Kč", cents = hasCents([amount])): string {
   const digits = cents || hasCents([amount]) ? 2 : 0;
   return `${(Math.round(amount * 100) / 100).toLocaleString("cs-CZ", { minimumFractionDigits: digits, maximumFractionDigits: digits })}\u00a0${currency}`;
+}
+
+/** Částka z účtenky v haléřích k zaplacení. Bez kurzu se cizí měna přepočítat nedá a vrátí se null. */
+export function payHalire(amount: number, { currency, rate }: ReceiptData): number | null {
+  const cents = Math.round(amount * 100);
+  if (isCzk(currency)) return cents;
+  return isRate(rate) ? toHalire(cents, rate) : null;
 }
 
 /**

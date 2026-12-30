@@ -19,6 +19,7 @@ export interface ReceiptData {
   items: ReceiptItem[];
   total: number;
   currency: string;
+  rate?: number; // Koruny za jednotku cizí měny; u korun a starších uložených účtenek chybí
 }
 
 export interface AnalysisResponse {

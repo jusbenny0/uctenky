@@ -3,13 +3,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, CircleAlert } from "lucide-react";
 import type { Account, Person, ReceiptData } from "@/types/receipt";
-import { buildSpayd } from "@/lib/spayd.mjs";
+import { buildSpayd, isCzk } from "@/lib/spayd.mjs";
 import { encodePayment } from "@/lib/pay-link.mjs";
 import { renderedFor } from "@/lib/rendered.mjs";
 import { renderPartyPng, renderPersonPng } from "@/lib/share-image";
 import { download, share, slug, useCanShareFiles } from "@/lib/share";
-import { formatCurrency, hasCents, keepTogether, personLabel, summarize } from "@/lib/utils";
+import { formatCurrency, hasCents, keepTogether, payHalire, personLabel, summarize } from "@/lib/utils";
 import { AccountRow, copyText } from "./ui";
+import { RateRow } from "./Rate";
 
 interface ShareViewProps {
   receipt: ReceiptData;
@@ -19,10 +20,13 @@ interface ShareViewProps {
   account: Account | null;
   issue: string | null;
   onAccount: () => void;
+  /** Kurz cizí měny se teprve zjišťuje; obrázek na něj počká. */
+  rateLoading: boolean;
+  onRate: () => void;
 }
 
 /** Ukáže přesně ten obrázek, který odejde, a pod ním způsoby, jak ho poslat. */
-export function ShareView({ receipt, people, index, account, issue, onAccount }: ShareViewProps) {
+export function ShareView({ receipt, people, index, account, issue, onAccount, rateLoading, onRate }: ShareViewProps) {
   const canShareFiles = useCanShareFiles();
   const [done, setDone] = useState<"image" | "copy" | "link" | null>(null);
 
@@ -35,9 +39,9 @@ export function ShareView({ receipt, people, index, account, issue, onAccount }:
 
   const payment = useMemo(() => {
     if (!isPerson || !account) return null;
-    const halire = Math.round(summarize(receipt, people).summaries[index].total * 100);
-    if (halire <= 0) return null;
-    return { iban: account.iban, halire, currency: receipt.currency, message: `${store.slice(0, 57 - name.length)} - ${name}`, payee: account.name, store };
+    const halire = payHalire(summarize(receipt, people).summaries[index].total, receipt);
+    if (halire === null || halire <= 0) return null;
+    return { iban: account.iban, halire, currency: isCzk(receipt.currency) ? receipt.currency : "Kč", message: `${store.slice(0, 57 - name.length)} - ${name}`, payee: account.name, store };
   }, [isPerson, account, receipt, people, index, store, name]);
 
   // Obrázek se kreslí předem, aby se sdílení otevřelo hned po klepnutí (Safari jinak odmítne).
@@ -45,6 +49,7 @@ export function ShareView({ receipt, people, index, account, issue, onAccount }:
   const [last, setLast] = useState<{ request: typeof request; result: { blob: Blob; url: string } | null } | null>(null);
   const { image, failed } = renderedFor(last, request);
   useEffect(() => {
+    if (rateLoading) return;
     const { payment: pay, ...rest } = request;
     let url: string | null = null;
     let active = true;
@@ -54,7 +59,7 @@ export function ShareView({ receipt, people, index, account, issue, onAccount }:
       () => { if (active) setLast({ request, result: null }); },
     );
     return () => { active = false; if (url) URL.revokeObjectURL(url); };
-  }, [request]);
+  }, [request, rateLoading]);
 
   const flash = (what: "image" | "copy" | "link") => { setDone(what); setTimeout(() => setDone(null), 1800); };
   const fileName = `${slug(isPerson ? `${store} ${name}` : store)}.png`;
@@ -108,6 +113,9 @@ export function ShareView({ receipt, people, index, account, issue, onAccount }:
       )}
 
       <div className="dock mt-4 space-y-2.5">
+        {isPerson && !isCzk(receipt.currency) && !receipt.rate && !rateLoading && (
+          <div className="group"><RateRow receipt={receipt} loading={false} onClick={onRate} /></div>
+        )}
         {!account && (
           <div className="group"><AccountRow account={null} onClick={onAccount} /></div>
         )}
