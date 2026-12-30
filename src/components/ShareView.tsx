@@ -86,7 +86,7 @@ export function ShareView({ receipt, people, index, account, issue, onAccount }:
       <div className="grid min-h-60 place-items-center">
         {image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={image.url} alt={isPerson ? `Vyúčtování: ${name}` : "Vyúčtování pro celou partu"} className="h-auto max-h-[56dvh] w-auto max-w-full rounded-[18px] ring-1 ring-line lg:max-h-[62dvh]" />
+          <img src={image.url} alt={isPerson ? `Vyúčtování: ${name}` : "Vyúčtování pro celou partu"} className="preview h-auto max-h-[58dvh] w-auto max-w-full rounded-[18px] lg:max-h-[66dvh]" />
         ) : failed ? <p className="text-red">Obrázek se nepovedlo vytvořit.</p> : <span className="spinner" aria-label="Připravuji obrázek" />}
       </div>
 
@@ -94,7 +94,7 @@ export function ShareView({ receipt, people, index, account, issue, onAccount }:
         {!account && (
           <div className="group"><AccountRow account={null} onClick={onAccount} /></div>
         )}
-        <button type="button" className="btn btn-blue" onClick={sendImage} disabled={!image}>{label("image", canShareFiles ? "Poslat obrázek" : "Stáhnout obrázek", "Staženo")}</button>
+        <button type="button" className="btn btn-main" onClick={sendImage} disabled={!image}>{label("image", canShareFiles ? "Poslat obrázek" : "Stáhnout obrázek", "Staženo")}</button>
         <div className="flex gap-2.5 empty:hidden">
           {!canShareFiles && <button type="button" className="btn btn-gray !px-3" onClick={copyImage} disabled={!image}>{label("copy", "Kopírovat obrázek", "Zkopírováno")}</button>}
           {payment && <button type="button" className="btn btn-gray !px-3" onClick={sendLink}>{label("link", canShareFiles ? "Poslat odkaz na platbu" : "Kopírovat odkaz", "Zkopírováno")}</button>}

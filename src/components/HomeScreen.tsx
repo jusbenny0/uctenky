@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Settings } from "lucide-react";
 import type { AnalysisResponse, ReceiptData } from "@/types/receipt";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -13,7 +13,6 @@ interface HomeScreenProps {
   current: ReceiptData | null;
   apiKey: string;
   serverKey: boolean | undefined;
-  isBack: boolean;
   onAnalysisComplete: (data: ReceiptData, imagePreviewUrl?: string) => void;
   onRequestApiKey: (reason: string | null, handlers?: KeyHandlers) => void;
   onContinue: () => void;
@@ -41,29 +40,17 @@ const DEMO: ReceiptData = {
   ],
 };
 
-/** Rozdělená účtenka: u každého řádku je vidět, komu patří. */
-function ReceiptArt() {
-  const rows = [[92, 34, "K"], [72, 28, "M"], [104, 34, "P"], [60, 26, "K"]] as const;
+/** Značka aplikace: účtenka se znaménkem děleno. Tvar je stejný jako v `app/icon.svg`, jen visí z horní hrany. */
+function Logo() {
   return (
-    <svg viewBox="0 0 232 268" className="h-auto w-[min(232px,34dvh)] drop-shadow-[0_14px_28px_rgb(0_0_0/0.12)]" aria-hidden="true">
-      <path d="M0 18A18 18 0 0 1 18 0h196a18 18 0 0 1 18 18v248L212.67 256L193.33 266L174.00 256L154.67 266L135.33 256L116.00 266L96.67 256L77.33 266L58.00 256L38.67 266L19.33 256L0.00 266z" className="fill-card" />
-      <rect x="76" y="26" width="80" height="10" rx="5" className="fill-ink" />
-      {rows.map(([name, price, who], i) => (
-        <g key={i} transform={`translate(0 ${64 + i * 36})`}>
-          <circle cx="32" cy="8" r="12" className={who === "K" ? "fill-blue" : "fill-fill"} />
-          <text x="32" y="12.2" textAnchor="middle" fontSize="12" fontWeight="600" className={who === "K" ? "fill-white" : "fill-ink"}>{who}</text>
-          <rect x="54" y="4" width={name} height="8" rx="4" className="fill-fill" />
-          <rect x={210 - price} y="4" width={price} height="8" rx="4" className="fill-fill" />
-        </g>
-      ))}
-      <rect x="22" y="208" width="188" height="1" className="fill-line" />
-      <rect x="22" y="222" width="52" height="10" rx="5" className="fill-ink" />
-      <rect x="152" y="222" width="58" height="10" rx="5" className="fill-ink" />
+    <svg viewBox="6 0 20 28.5" aria-hidden="true">
+      <path fill="var(--paper)" d="M6-60H26V28.5L23.5 25.7L21 28.5L18.5 25.7L16 28.5L13.5 25.7L11 28.5L8.5 25.7L6 28.5Z" />
+      <g fill="var(--on-brand)"><path d="M10 12.8h12v3.2H10z" /><circle cx="16" cy="8.7" r="2.2" /><circle cx="16" cy="20.1" r="2.2" /></g>
     </svg>
   );
 }
 
-export function HomeScreen({ current, apiKey, serverKey, isBack, onAnalysisComplete, onRequestApiKey, onContinue, onSettings }: HomeScreenProps) {
+export function HomeScreen({ current, apiKey, serverKey, onAnalysisComplete, onRequestApiKey, onContinue, onSettings }: HomeScreenProps) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState<{ preview: string } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -71,6 +58,16 @@ export function HomeScreen({ current, apiKey, serverKey, isBack, onAnalysisCompl
   const fileInputRef = useRef<HTMLInputElement>(null);
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const pendingFileRef = useRef<File | null>(null);
+
+  // Lišta prohlížeče nad úvodem má barvu úvodu; jinde platí barvy z layoutu.
+  const isHome = !loading;
+  useEffect(() => {
+    if (!isHome) return;
+    const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
+    const before = metas.map((m) => m.content);
+    metas.forEach((m) => { m.content = "#ff5b1f"; });
+    return () => metas.forEach((m, i) => { m.content = before[i]; });
+  }, [isHome]);
 
   const askForKey = (file: File) => {
     pendingFileRef.current = file;
@@ -144,46 +141,37 @@ export function HomeScreen({ current, apiKey, serverKey, isBack, onAnalysisCompl
   }
 
   return (
-    <Screen
-      title="Účtenky"
-      narrow
-      isBack={isBack}
-      actions={<button type="button" onClick={onSettings} className="nav-btn" aria-label="Nastavení"><Settings className="h-6 w-6" strokeWidth={1.9} /></button>}
+    <main
+      className={cn("home", isDragging && "ring-4 ring-inset ring-on-brand")}
+      onDragEnter={(e) => { e.preventDefault(); setIsDragging(true); }}
+      onDragOver={(e) => e.preventDefault()}
+      onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false); }}
+      onDrop={(e) => { e.preventDefault(); setIsDragging(false); const f = e.dataTransfer.files[0]; if (f) processFile(f); }}
     >
-      <div
-        className={cn("mx-auto flex min-h-[calc(100dvh-150px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-[460px] flex-col rounded-[28px] lg:min-h-[min(620px,calc(100dvh-160px))]", isDragging && "ring-3 ring-tint")}
-        onDragEnter={(e) => { e.preventDefault(); setIsDragging(true); }}
-        onDragOver={(e) => e.preventDefault()}
-        onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false); }}
-        onDrop={(e) => { e.preventDefault(); setIsDragging(false); const f = e.dataTransfer.files[0]; if (f) processFile(f); }}
-      >
-        <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onInput} />
-        <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onInput} />
+      <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onInput} />
+      <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={onInput} />
+      <button type="button" onClick={onSettings} className="home-settings" aria-label="Nastavení"><Settings className="h-6 w-6" strokeWidth={2} /></button>
 
-        {current && (
-          <div className="group">
-            <button type="button" className="row" onClick={onContinue}>
-              <span className="min-w-0 flex-1 truncate">{current.storeName || "Účtenka"}</span>
-              <span className="num text-ink-2">{formatCurrency(current.total, current.currency)}</span>
-              <Chevron />
-            </button>
+      <div className="home-paper"><Logo /></div>
+
+      <div className="home-actions">
+        <h1 className="mb-3 text-[44px] font-extrabold leading-none tracking-[-0.035em] lg:mb-6 lg:text-[72px]">Účtenky</h1>
+        {error && (
+          <div className="group text-ink">
+            <p role="alert" className="row text-red">{error}</p>
+            {hasPendingFile && <button type="button" onClick={() => pendingFileRef.current && askForKey(pendingFileRef.current)} className="row font-semibold">Zadat klíč</button>}
           </div>
         )}
-
-        <div className="flex flex-1 flex-col items-center justify-center py-8 text-center">
-          <ReceiptArt />
-          {error && <p role="alert" className="mt-6 max-w-[30ch] text-red">{error}</p>}
-          {error && hasPendingFile && (
-            <button type="button" onClick={() => pendingFileRef.current && askForKey(pendingFileRef.current)} className="nav-btn mt-1 font-semibold">Zadat klíč</button>
-          )}
-        </div>
-
-        <div className="space-y-2.5">
-          <button type="button" onClick={() => openPicker(cameraInputRef)} className="btn btn-blue pointer-fine:hidden">Vyfotit účtenku</button>
-          <button type="button" onClick={() => openPicker(fileInputRef)} className="btn btn-gray pointer-fine:bg-blue pointer-fine:text-white">Vybrat fotku</button>
-          <button type="button" onClick={() => onAnalysisComplete(DEMO)} className="nav-btn w-full">Zkusit na ukázce</button>
-        </div>
+        {current && (
+          <button type="button" className="btn btn-paper !justify-between" onClick={onContinue}>
+            <span className="min-w-0 truncate">{current.storeName || "Účtenka"}</span>
+            <span className="num flex items-center gap-2">{formatCurrency(current.total, current.currency)}<Chevron /></span>
+          </button>
+        )}
+        <button type="button" onClick={() => openPicker(cameraInputRef)} className="btn btn-ink pointer-fine:hidden">Vyfotit účtenku</button>
+        <button type="button" onClick={() => openPicker(fileInputRef)} className="btn btn-line pointer-fine:border-transparent pointer-fine:bg-on-brand pointer-fine:text-white">Vybrat fotku</button>
+        <button type="button" onClick={() => onAnalysisComplete(DEMO)} className="nav-btn w-full font-medium !text-on-brand">Zkusit na ukázce</button>
       </div>
-    </Screen>
+    </main>
   );
 }

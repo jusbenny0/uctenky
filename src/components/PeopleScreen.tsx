@@ -3,8 +3,8 @@
 import { useRef } from "react";
 import { CircleMinus, Plus } from "lucide-react";
 import type { Person, ReceiptData } from "@/types/receipt";
-import { monograms, personLabel, personLetter } from "@/lib/utils";
-import { Avatar, Screen } from "./ui";
+import { personLabel, personLetter } from "@/lib/utils";
+import { Screen } from "./ui";
 import { ReceiptSide } from "./ReceiptSide";
 
 interface PeopleScreenProps {
@@ -22,7 +22,6 @@ const MAX_PEOPLE = 12;
 export function PeopleScreen({ receipt, people, isBack, photo, onChange, onBack, onContinue }: PeopleScreenProps) {
   const listRef = useRef<HTMLUListElement>(null);
   const focusLast = useRef(false);
-  const short = monograms(people);
 
   const add = () => {
     if (people.length >= MAX_PEOPLE) return;
@@ -44,14 +43,13 @@ export function PeopleScreen({ receipt, people, isBack, photo, onChange, onBack,
       back={{ label: "Účtenky", onClick: onBack }}
       actions={photo}
       side={<ReceiptSide receipt={receipt} />}
-      footer={<button type="button" onClick={onContinue} className="btn btn-blue">Pokračovat</button>}
+      footer={<button type="button" onClick={onContinue} className="btn btn-main">Pokračovat</button>}
     >
-      <div className="group" style={{ "--inset": "68px" } as React.CSSProperties}>
+      <div className="group">
         <ul ref={listRef}>
           {people.map((person, index) => (
             <li key={person.id}>
-              <div className="row !pr-1">
-                <Avatar text={short[index]} />
+              <div className="row min-h-14 !pr-1">
                 <input
                   value={person.name}
                   onChange={(e) => onChange(people.map((p) => (p.id === person.id ? { ...p, name: e.target.value } : p)))}
@@ -75,9 +73,8 @@ export function PeopleScreen({ receipt, people, isBack, photo, onChange, onBack,
           ))}
         </ul>
         {people.length < MAX_PEOPLE && (
-          <button type="button" onClick={add} className="row text-tint before:absolute before:left-[68px] before:right-0 before:top-0 before:border-t before:border-line">
-            <span className="grid h-10 w-10 flex-none place-items-center"><Plus className="h-6 w-6" strokeWidth={2} aria-hidden="true" /></span>
-            Přidat člověka
+          <button type="button" onClick={add} className="row min-h-14 font-medium before:absolute before:left-4 before:right-0 before:top-0 before:border-t before:border-line">
+            <span className="flex-1">Přidat člověka</span><Plus className="h-6 w-6" strokeWidth={2.2} aria-hidden="true" />
           </button>
         )}
       </div>

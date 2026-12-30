@@ -1,5 +1,5 @@
 import type { ReceiptData } from "@/types/receipt";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, hasCents } from "@/lib/utils";
 
 /** Záhlaví postranního panelu na počítači. */
 export function SideHead({ receipt }: { receipt: ReceiptData }) {
@@ -12,6 +12,7 @@ export function SideHead({ receipt }: { receipt: ReceiptData }) {
 }
 
 export function ReceiptSide({ receipt }: { receipt: ReceiptData }) {
+  const cents = hasCents(receipt.items.map((it) => it.price));
   return (
     <>
       <SideHead receipt={receipt} />
@@ -19,7 +20,7 @@ export function ReceiptSide({ receipt }: { receipt: ReceiptData }) {
         {receipt.items.map((item) => (
           <li key={item.id} className="flex items-baseline gap-4 px-3 py-2">
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{item.name}</span>
-            <span className="num text-ink-2">{formatCurrency(item.price, receipt.currency)}</span>
+            <span className="num text-ink-2">{formatCurrency(item.price, receipt.currency, cents)}</span>
           </li>
         ))}
       </ul>

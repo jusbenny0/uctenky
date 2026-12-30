@@ -4,7 +4,6 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, us
 import { Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
 import type { Account } from "@/types/receipt";
 import { formatAccount } from "@/lib/account.mjs";
-import { cn } from "@/lib/utils";
 
 const DESKTOP = "(min-width: 1024px)";
 const subscribeDesktop = (cb: () => void) => {
@@ -43,13 +42,13 @@ export function Screen({ title, heading, back, actions, side, footer, isBack, na
         <header className="nav" data-scrolled={scrolled}>
           <div className="min-w-0">
             {back && (
-              <button type="button" onClick={back.onClick} className="nav-btn !pl-0">
-                <ChevronLeft className="h-7 w-7" strokeWidth={2.2} aria-hidden="true" /> {back.label}
+              <button type="button" onClick={back.onClick} className="nav-btn" data-icon aria-label={`Zpět: ${back.label}`}>
+                <ChevronLeft className="-ml-0.5 h-6 w-6" strokeWidth={2.4} aria-hidden="true" />
               </button>
             )}
           </div>
           <p className="nav-title" aria-hidden="true">{title}</p>
-          <div className="flex justify-end">{actions}</div>
+          <div className="flex justify-end gap-2">{actions}</div>
         </header>
         <main className="content enter" data-back={isBack}>
           {heading !== null && <div className="head">{heading ?? <h1 className="title">{title}</h1>}</div>}
@@ -139,14 +138,6 @@ export function Sheet({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export function Avatar({ text, size = 40, on, className }: { text: ReactNode; size?: number; on?: boolean; className?: string }) {
-  return (
-    <span className={cn("avatar", className)} data-on={on} style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.4)) }} aria-hidden="true">
-      {text}
-    </span>
-  );
-}
-
 export const Chevron = () => <ChevronRight className="chevron -mr-1 h-5 w-5 flex-none text-ink-2 opacity-60" strokeWidth={2.2} aria-hidden="true" />;
 
 /** Řádek s číslem účtu: prázdný nabídne přidání, vyplněný ukáže číslo na vlastní řádce, aby se nelámalo. */
@@ -158,7 +149,7 @@ export function AccountRow({ account, onClick }: { account: Account | null; onCl
           <span className="block text-[13px] text-ink-2">Číslo účtu</span>
           <span className="block tabular-nums [overflow-wrap:anywhere]">{formatAccount(account.iban)}</span>
         </span>
-      ) : <><span className="flex-1">Číslo účtu</span><span className="text-tint">Přidat</span></>}
+      ) : <><span className="flex-1">Číslo účtu</span><span className="font-semibold">Přidat</span></>}
       <Chevron />
     </button>
   );
@@ -178,7 +169,7 @@ export function CopyRow({ label, value, copy }: { label: string; value: string; 
         <span className="block text-[13px] text-ink-2">{label}</span>
         <span className="block tabular-nums [overflow-wrap:anywhere]">{value}</span>
       </span>
-      <span className="flex-none text-tint" role="status" aria-label={done ? "Zkopírováno" : undefined}>
+      <span className="flex-none text-ink-2" role="status" aria-label={done ? "Zkopírováno" : undefined}>
         {done ? <Check className="h-5 w-5" strokeWidth={2.4} /> : <Copy className="h-5 w-5" strokeWidth={1.9} />}
       </span>
     </button>

@@ -47,7 +47,7 @@ function AccountForm({ account, onSave }: { account: Account | null; onSave: (ac
         </label>
       </div>
       <p id="account-note" role="status" className={error ? "note text-red" : "note text-ink-2"}>{error ?? bank ?? "\u00a0"}</p>
-      <button type="submit" className="btn btn-blue mt-4">Uložit</button>
+      <button type="submit" className="btn btn-main mt-4">Uložit</button>
       {account && <button type="button" onClick={() => close(() => onSave(null))} className="btn btn-red mt-2.5">Smazat číslo</button>}
     </form>
   );
@@ -65,9 +65,9 @@ function KeyForm({ value, reason, onSave, onRemove }: { value: string; reason: s
       {reason && <p className="pb-4 text-center text-ink-2">{reason}</p>}
       <div className="group">
         <label className="row"><span className="row-label w-14">Klíč</span><input data-autofocus type="password" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="AIza…" autoComplete="off" spellCheck={false} className="input" /></label>
-        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="row text-tint"><span className="flex-1">Získat klíč u Googlu</span><ExternalLink className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" /></a>
+        <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="row font-medium"><span className="flex-1">Získat klíč u Googlu</span><ExternalLink className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" /></a>
       </div>
-      <button type="submit" disabled={!draft.trim()} className="btn btn-blue mt-5">Uložit</button>
+      <button type="submit" disabled={!draft.trim()} className="btn btn-main mt-5">Uložit</button>
       {value && <button type="button" onClick={() => close(onRemove)} className="btn btn-red mt-2.5">Smazat klíč</button>}
     </form>
   );

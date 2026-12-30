@@ -10,6 +10,7 @@
     "test": "node scripts/test-split.mjs && node --test scripts/test-payment.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/martian-mono": "^6.0.3",
     "@google/generative-ai": "^0.24.1",
     "canvas-confetti": "^1.9.4",
     "clsx": "^2.1.1",

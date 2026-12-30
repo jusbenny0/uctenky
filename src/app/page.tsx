@@ -147,7 +147,7 @@ export default function Home() {
   if (!storageReady) return null;
 
   const photo = preview && (
-    <button type="button" onClick={() => setShowPhoto(true)} className="nav-btn" aria-label="Fotka účtenky"><ImageIcon className="h-6 w-6" strokeWidth={1.8} /></button>
+    <button type="button" onClick={() => setShowPhoto(true)} className="nav-btn" data-icon aria-label="Fotka účtenky"><ImageIcon className="h-6 w-6" strokeWidth={1.8} /></button>
   );
 
   return (
@@ -157,7 +157,6 @@ export default function Home() {
           current={receipt}
           apiKey={apiKey}
           serverKey={serverKey}
-          isBack={isBack}
           onAnalysisComplete={onAnalysis}
           onRequestApiKey={requestKey}
           onContinue={() => go("people")}

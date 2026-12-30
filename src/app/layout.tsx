@@ -2,10 +2,13 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://uctenky.bmq.cz"),
   title: "Účtenky",
   description: "Vyfoťte účtenku, rozdělte ji mezi lidi a pošlete jim, kolik mají zaplatit.",
   applicationName: "Účtenky",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Účtenky" },
+  openGraph: { title: "Účtenky", description: "Vyfoťte účtenku, rozdělte ji mezi lidi a pošlete jim, kolik mají zaplatit.", locale: "cs_CZ", type: "website" },
+  twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false },
 };
 

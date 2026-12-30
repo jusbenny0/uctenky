@@ -1,10 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Users } from "lucide-react";
 import type { Account, Person, ReceiptData } from "@/types/receipt";
-import { formatCurrency, formatDate, monograms, personLabel, plural, summarize } from "@/lib/utils";
-import { AccountRow, Avatar, Chevron, Screen, Sheet, useIsDesktop, useSheetClose } from "./ui";
+import { formatCurrency, formatDate, hasCents, personLabel, plural, summarize } from "@/lib/utils";
+import { AccountRow, Chevron, Screen, Sheet, useIsDesktop, useSheetClose } from "./ui";
 import { SideHead } from "./ReceiptSide";
 import { ShareView } from "./ShareView";
 
@@ -36,7 +35,7 @@ export function BillScreen({ receipt, people, account, photo, onAccount, onBack,
   const [target, setTarget] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const sum = summarize(receipt, people);
-  const short = monograms(people);
+  const cents = hasCents(sum.summaries.map((s) => s.total));
   const { currency } = receipt;
 
   const chosen = target ?? (desktop ? PARTY : null);
@@ -62,8 +61,8 @@ export function BillScreen({ receipt, people, account, photo, onAccount, onBack,
       narrow
       heading={desktop ? <h1 className="sr-only">Vyúčtování</h1> : (
         <>
-          <h1 className="title" style={(receipt.storeName?.length ?? 0) > 24 ? { fontSize: 26 } : undefined}>{receipt.storeName || "Účtenka"}</h1>
-          <p className="mt-1.5 text-ink-2 tabular-nums">{[formatDate(receipt.date), formatCurrency(receipt.total, currency)].filter(Boolean).join(" · ")}</p>
+          <h1 className="font-medium text-ink-2 [overflow-wrap:anywhere]">{[receipt.storeName || "Účtenka", formatDate(receipt.date)].filter(Boolean).join(" · ")}</h1>
+          <p className="num mt-1 text-[clamp(38px,13vw,52px)] font-bold leading-none tracking-[-0.035em]">{formatCurrency(receipt.total, currency)}</p>
         </>
       )}
       back={{ label: "Položky", onClick: onBack }}
@@ -72,33 +71,28 @@ export function BillScreen({ receipt, people, account, photo, onAccount, onBack,
         <>
           <SideHead receipt={receipt} />
           <div className="border-t border-line pt-2" role="group" aria-label="Komu poslat">
-            <button type="button" className="row" aria-pressed={chosen === PARTY} onClick={() => setTarget(PARTY)}><Avatar text={<Users className="h-[18px] w-[18px]" strokeWidth={2} />} on={chosen === PARTY} /><span className="flex-1">Celá parta</span></button>
+            <button type="button" className="row" aria-pressed={chosen === PARTY} onClick={() => setTarget(PARTY)}><span className="flex-1">Celá parta</span></button>
             {sum.summaries.map((s, i) => (
               <button key={s.person.id} type="button" className="row" aria-pressed={chosen === s.person.id} onClick={() => setTarget(s.person.id)}>
-                <Avatar text={short[i]} on={chosen === s.person.id} />
                 <span className="min-w-0 flex-1 truncate">{personLabel(s.person.name, i)}</span>
-                <span className="num">{formatCurrency(s.total, currency)}</span>
+                <span className="num">{formatCurrency(s.total, currency, cents)}</span>
               </button>
             ))}
           </div>
           <div className="mt-auto border-t border-line pt-2">{issueRow}{accountRow}</div>
         </>
       }
-      footer={!desktop && <button type="button" className="btn btn-blue" onClick={() => setTarget(PARTY)}>Poslat celé partě</button>}
+      footer={!desktop && <button type="button" className="btn btn-main" onClick={() => setTarget(PARTY)}>Poslat celé partě</button>}
     >
       {desktop ? share : (
         <>
           {issueRow && <div className="group mb-5">{issueRow}</div>}
-          <ul className="group" style={{ "--inset": "72px" } as React.CSSProperties}>
+          <ul className="bill torn">
             {sum.summaries.map((s, i) => (
               <li key={s.person.id}>
                 <button type="button" className="row min-h-[68px]" onClick={() => setTarget(s.person.id)}>
-                  <Avatar text={short[i]} size={44} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block [overflow-wrap:anywhere]">{personLabel(s.person.name, i)}</span>
-                    <span className="block whitespace-nowrap text-[15px] text-ink-2">{plural(s.items.length, "položka", "položky", "položek")}</span>
-                  </span>
-                  <span className="num font-semibold">{formatCurrency(s.total, currency)}</span>
+                  <span className="min-w-0 flex-1 text-[20px] leading-tight [overflow-wrap:anywhere]">{personLabel(s.person.name, i)}</span>
+                  <span className="num text-[20px] font-semibold">{formatCurrency(s.total, currency, cents)}</span>
                   <Chevron />
                 </button>
               </li>

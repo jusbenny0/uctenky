@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Check, Plus, Users } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import type { Person, ReceiptData, ReceiptItem } from "@/types/receipt";
-import { cn, formatCurrency, keepTogether, monograms, personLabel, summarize } from "@/lib/utils";
-import { Avatar, Chevron, Screen, Sheet, useIsDesktop, useSheetClose } from "./ui";
+import { cn, formatCurrency, hasCents, keepTogether, personLabel, summarize } from "@/lib/utils";
+import { Chevron, Screen, Sheet, useIsDesktop, useSheetClose } from "./ui";
 import { SideHead } from "./ReceiptSide";
 
 interface ItemsScreenProps {
@@ -47,7 +47,7 @@ function ItemForm({ item, onSave, onDelete }: { item: ReceiptItem | null; onSave
         <label className="row"><span className="row-label w-16">Cena</span><input value={price} onChange={(e) => { setPrice(e.target.value); setBad(false); }} inputMode="decimal" placeholder="0" className="input" autoComplete="off" aria-invalid={bad} /></label>
       </div>
       {bad && <p role="alert" className="note text-red">Zadejte cenu jako číslo.</p>}
-      <button type="submit" className="btn btn-blue mt-5">{item ? "Uložit" : "Přidat"}</button>
+      <button type="submit" className="btn btn-main mt-5">{item ? "Uložit" : "Přidat"}</button>
       {item && <button type="button" onClick={() => close(onDelete)} className="btn btn-red mt-2.5">Smazat položku</button>}
     </form>
   );
@@ -63,7 +63,7 @@ function TotalForm({ total, onSave }: { total: number; onSave: (total: number) =
         <label className="row"><span className="row-label">Celkem</span><input data-autofocus value={draft} onChange={(e) => { setDraft(e.target.value); setBad(false); }} inputMode="decimal" className="input text-right" autoComplete="off" aria-invalid={bad} /></label>
       </div>
       {bad && <p role="alert" className="note text-red">Zadejte částku jako číslo.</p>}
-      <button type="submit" className="btn btn-blue mt-5">Uložit</button>
+      <button type="submit" className="btn btn-main mt-5">Uložit</button>
     </form>
   );
 }
@@ -75,7 +75,8 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
   const [sheet, setSheet] = useState<{ kind: "item"; item: ReceiptItem | null } | { kind: "total" } | null>(null);
 
   const { items, currency, total } = receipt;
-  const short = monograms(people);
+  const cents = hasCents(items.map((it) => it.price));
+  const shareCents = hasCents(items.filter((it) => it.assignedTo.length > 1).map((it) => it.price / it.assignedTo.length));
   const { summaries, assigned } = summarize(receipt, people);
   const active = people.some((p) => p.id === selected) ? selected : EVERYONE;
   const setItems = (next: ReceiptItem[]) => onChange({ ...receipt, items: next });
@@ -103,8 +104,9 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
     else { setItems([...items, newItem(name, price)]); onOnlyOpen(false); }
   };
 
-  const choices = [...people.map((p, i) => ({ id: p.id, text: short[i] as React.ReactNode, label: personLabel(p.name, i), total: summaries[i].total as number | null }))];
-  if (people.length > 1) choices.push({ id: EVERYONE, text: <Users className="h-[46%] w-[46%]" strokeWidth={2} />, label: "Všichni", total: null });
+  const totalCents = hasCents(summaries.map((s) => s.total));
+  const choices = people.map((p, i) => ({ id: p.id, label: personLabel(p.name, i), total: summaries[i].total as number | null }));
+  if (people.length > 1) choices.push({ id: EVERYONE, label: "Všichni", total: null });
 
   return (
     <Screen
@@ -123,24 +125,23 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
           <div className="border-t border-line pt-2" role="group" aria-label="Člověk">
             {choices.map((c) => (
               <button key={c.id} type="button" aria-pressed={active === c.id} disabled={editing} onClick={() => setSelected(c.id)} className="row disabled:opacity-40">
-                <Avatar text={c.text} on={active === c.id && !editing} />
                 <span className={cn("min-w-0 flex-1 truncate", active === c.id && "font-semibold")}>{c.label}</span>
-                {c.total !== null && <span className="num text-[15px] text-ink-2">{formatCurrency(c.total, currency)}</span>}
+                {c.total !== null && <span className="num">{formatCurrency(c.total, currency, totalCents)}</span>}
               </button>
             ))}
           </div>
         </>
       }
       footer={
-        !editing && <button type="button" onClick={onContinue} className="btn btn-blue">Vyúčtovat</button>
+        !editing && <button type="button" onClick={onContinue} className="btn btn-main">Vyúčtovat</button>
       }
     >
       {!desktop && !editing && (
         <div className="people" role="group" aria-label="Člověk">
           {choices.map((c) => (
-            <button key={c.id} type="button" aria-pressed={active === c.id} onClick={(e) => { setSelected(c.id); e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }} className="person">
-              <Avatar text={c.text} size={52} on={active === c.id} />
+            <button key={c.id} type="button" aria-pressed={active === c.id} onClick={(e) => { setSelected(c.id); e.currentTarget.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" }); }} className="person torn">
               <span>{c.label}</span>
+              {c.total !== null && <span className="num">{formatCurrency(c.total, currency, totalCents)}</span>}
             </button>
           ))}
         </div>
@@ -149,16 +150,16 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
       {mismatch && (
         <div className="group" role="alert">
           <p className="row text-red">{diffHalire > 0 ? `Na účtence je o ${diffText} víc než v položkách.` : `Položky jsou o ${diffText} vyšší než účtenka.`}</p>
-          {diffHalire > 0 && <button type="button" className="row text-tint" onClick={() => setItems([...items, newItem("Spropitné / poplatek", diffHalire / 100)])}>Přidat jako spropitné</button>}
-          <button type="button" className="row text-tint" onClick={() => setSheet({ kind: "total" })}>Upravit celkovou částku</button>
+          {diffHalire > 0 && <button type="button" className="row font-medium" onClick={() => setItems([...items, newItem("Spropitné / poplatek", diffHalire / 100)])}>Přidat jako spropitné</button>}
+          <button type="button" className="row font-medium" onClick={() => setSheet({ kind: "total" })}>Upravit celkovou částku</button>
         </div>
       )}
 
       {!editing && items.length > 0 && (
-        <div className={cn("flex min-h-11 items-center justify-between pl-4", mismatch && "mt-2")}>
+        <div className={cn("flex min-h-11 items-center justify-between pl-4 pr-2", mismatch && "mt-2")}>
           <span className="num text-[15px] text-ink-2" role="status">{open.length > 0 ? `Zbývá ${formatCurrency(itemsHalire / 100 - assigned, currency)}` : "Vše rozdělené"}</span>
           {(onlyOpen || (open.length > 0 && open.length < items.length)) && (
-            <button type="button" onClick={() => onOnlyOpen(!onlyOpen)} className="nav-btn text-[15px]">{onlyOpen ? "Zobrazit vše" : `Nerozdělené (${open.length})`}</button>
+            <button type="button" onClick={() => onOnlyOpen(!onlyOpen)} className="nav-btn text-[15px] font-medium !text-ink">{onlyOpen ? "Zobrazit vše" : `Nerozdělené (${open.length})`}</button>
           )}
         </div>
       )}
@@ -168,14 +169,15 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
         <ul>
           {visible.map((item) => {
             const n = item.assignedTo.length;
-            const who = people.map((p, i) => ({ id: p.id, short: short[i], label: personLabel(p.name, i) })).filter((p) => item.assignedTo.includes(p.id));
+            const who = people.map((p, i) => ({ id: p.id, label: personLabel(p.name, i) })).filter((p) => item.assignedTo.includes(p.id));
+            const whoText = n === people.length && n > 2 ? "Všichni" : who.map((w) => w.label).join(", ");
             const name = keepTogether(item.quantity > 1 ? `${item.quantity}× ${item.name}` : item.name);
             if (editing) {
               return (
                 <li key={item.id}>
-                  <button type="button" className="row min-h-16" onClick={() => setSheet({ kind: "item", item })}>
+                  <button type="button" className="row min-h-[60px]" onClick={() => setSheet({ kind: "item", item })}>
                     <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{name}</span>
-                    <span className="num text-ink-2">{formatCurrency(item.price, currency)}</span>
+                    <span className="num text-ink-2">{formatCurrency(item.price, currency, cents)}</span>
                     <Chevron />
                   </button>
                 </li>
@@ -183,19 +185,15 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
             }
             return (
               <li key={item.id}>
-                <button type="button" role="checkbox" aria-checked={isOn(item)} className="row min-h-16" onClick={() => toggle(item)} aria-label={`${name}, ${formatCurrency(item.price, currency)}, ${n ? who.map((w) => w.label).join(", ") : "nerozděleno"}`}>
+                <button type="button" role="checkbox" aria-checked={isOn(item)} className="row min-h-[60px]" onClick={() => toggle(item)} aria-label={`${name}, ${formatCurrency(item.price, currency)}, ${n ? who.map((w) => w.label).join(", ") : "nerozděleno"}`}>
                   <span className="check"><Check className="h-4 w-4" strokeWidth={3.2} /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block leading-snug [overflow-wrap:anywhere]">{name}</span>
-                    {n > 0 && (
-                      <span className="mt-1 flex flex-wrap items-center gap-1 text-[13px] text-ink-2">
-                        {n === people.length && n > 2 ? <span>Všichni</span> : who.map((w) => <Avatar key={w.id} text={w.short} size={24} className="text-ink" />)}
-                      </span>
-                    )}
+                    {n > 0 && <span className="mt-0.5 block text-[15px] leading-snug text-ink-2 [overflow-wrap:anywhere]">{whoText}</span>}
                   </span>
                   <span className="text-right">
-                    <span className="num block">{formatCurrency(item.price, currency)}</span>
-                    {n > 1 && <span className="num mt-1 block text-[13px] leading-6 text-ink-2">po {formatCurrency(item.price / n, currency)}</span>}
+                    <span className="num block leading-snug">{formatCurrency(item.price, currency, cents)}</span>
+                    {n > 1 && <span className="num mt-0.5 block text-[15px] leading-snug text-ink-2">po {formatCurrency(item.price / n, currency, shareCents)}</span>}
                   </span>
                 </button>
               </li>
@@ -203,7 +201,7 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
           })}
         </ul>
         {!onlyOpen && (
-          <button type="button" className="row text-tint before:absolute before:left-[var(--inset)] before:right-0 before:top-0 before:border-t before:border-line" onClick={() => setSheet({ kind: "item", item: null })}>
+          <button type="button" className="row font-medium before:absolute before:left-[var(--inset)] before:right-0 before:top-0 before:border-t before:border-line" onClick={() => setSheet({ kind: "item", item: null })}>
             <Plus className={cn("h-[22px] w-[22px] flex-none", !editing && "mx-0.5")} strokeWidth={2.1} aria-hidden="true" /> Přidat položku
           </button>
         )}
