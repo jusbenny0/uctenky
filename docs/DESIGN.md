@@ -1,88 +1,59 @@
-# Účtenky: designový směr
+# Účtenky: vzhled
 
-Stav k 8. 12. 2026, větev `redesign-2026-12`. Tenhle soubor je zdroj pravdy pro vzhled. Co tu není, se nevymýšlí.
+Zdroj pravdy pro vzhled. Appka se má chovat a vypadat jako aplikace na iPhonu.
+Předlohy: dělení účtu v Revolutu a Monzu, Tricount, Apple Peněženka, seskupené seznamy v Nastavení iOS.
 
-## 1. Audit toku před redesignem
+## Logo a vlastní rys
+- Značka je účtenka s utrženým spodním okrajem a znaménkem děleno. Bílý papír, černé znaménko, oranžová plocha.
+- Mřížka 32 × 32: papír 20 široký, čtyři zuby, čára 12 × 3,2, tečky o poloměru 2,2. Zdroj je `src/app/icon.svg`.
+- 32 a 16 px mají vlastní jednodušší kresbu srovnanou na pixely (`src/app/favicon.ico`), v 16 px jen tři zuby a hranaté tečky.
+- Maskovatelná ikona (`public/icon-maskable-512.png`) má značku zmenšenou na 80 %.
+- Utržený okraj je jediný ozdobný prvek a patří jen tomu, co je účtenka nebo její díl: úvod, ústřižky lidí, vyúčtování, platba, obrázek ke sdílení. Třída `.torn`.
 
-Prošlo se celé: nahrání, rozpoznání, lidé, přiřazení, přehled. Snímky `pred-*` v podkladech.
+## Zásady
+- Na každé obrazovce jedna hlavní věc a jedno oranžové tlačítko.
+- Žádné vysvětlující řádky pod nadpisy, poli a tlačítky. Text je jen chyba, stav nebo popisek.
+- Oranžová znamená hlavní tlačítko nebo „tohle je vybrané“. Ostatní akce jsou černé (v tmavém režimu bílé). Červená znamená chybu, něco nerozděleného nebo mazání. Jiné barvy nejsou.
+- Lidé se píšou jménem, bez koleček s iniciálami.
+- Bez emoji, přechodů a ozdob.
 
-Nahrání
-- Bez vlastního API klíče nejde nic: tlačítko fotky otevře dialog klíče, i když server klíč v env má. První dojem je formulář, ne účtenka.
-- Ukázkový nákup (jediná cesta bez klíče) je až čtvrtý prvek pod dvěma tlačítky a odkazem.
-- Odznak „AI“ s jiskrami, ikona v zaobleném čtverci, tip v tyrkysové kartě: tři generické vzory na jedné obrazovce.
-- Načítání je spinner a nekonečný proužek, neříká, co se děje.
+## Barvy
+Tokeny jsou v `src/app/globals.css`, světlý i tmavý režim podle systému.
 
-Obecně a desktop
-- Na 1440 px je appka 420 px sloupec uprostřed prázdné plochy. Spodní lišta s tlačítkem se roztáhne přes celou šířku a odtrhne se od obsahu.
-- Krokovník jsou čtyři dlaždice s ikonami a čárou za nimi (čára je spočítaná napevno a nesedí). Duplikuje nadpis kroku.
-- Každý blok je karta se stínem a radiusem 22 px na krémovém pozadí. Přesně to, co Adam u Doto odmítl.
-- Refresh stránky smaže všechno (stav jen v paměti).
+| token | světlý | tmavý | použití |
+|---|---|---|---|
+| `--bg` | `#f2f2f7` | `#000000`, v listu `#1c1c1e` | pozadí |
+| `--card` | `#ffffff` | `#1c1c1e`, v listu `#2c2c2e` | seznam |
+| `--ink` | `#000000` | `#ffffff` | text |
+| `--ink-2` | `#66666c` | `#a0a0a7` | vedlejší text |
+| `--brand` | `#ff5b1f` | `#ff5b1f` | tlačítko, výběr, úvod |
+| `--on-brand` | `#17140f` | `#17140f` | text na oranžové |
+| `--paper` | `#ffffff` | `#ffffff` | papír v logu a na platbě |
+| `--red` | `#b80d38` | `#ff7f99` | chyba, mazání; do růžova, aby se nepletla s oranžovou |
 
-Lidé
-- Výchozí jména „Člověk 1, Člověk 2“. Volba počtu (pilulky 2 až 6), seznam i „Přidat dalšího“ dělají totéž třikrát.
-- Mikrotitulky verzálkami („SEZNAM LIDÍ (2)“, „KLEPNĚTE PRO ÚPRAVU JMÉNA“) bez funkce.
+Na oranžové je vždy tmavý text (kontrast 6 : 1), nikdy bílý (3 : 1).
 
-Položky
-- Filtry na mobilu přetékají (třetí je useknutý „R…“), tlačítko Přidat se s nimi pere o místo.
-- Tužka a koš mají 16 px, tap target hluboko pod 44 px. „Všichni“ a „Zrušit“ jsou 11px text.
-- Lidé jsou rozlišení pastelovou duhou (tyrkys, fialová, okr, růžová, modrá). Fialová je zakázaná a duha nic neříká.
-- Emoji 💡 v nápovědě. Tlačítka lidí nemají `aria-pressed`.
+## Písmo a míry
+- Systémové písmo zařízení (na iPhonu San Francisco). Jediný webový font je Martian Mono, a jen na obrázku ke sdílení.
+- Velký nadpis 34/700, text 17, vedlejší 15, popisek 13. Pole nikdy pod 16 px, jinak Safari přiblíží stránku.
+- Částky mají číslice stejné šířky a nelámou se. Celé koruny jsou bez „,00“; jakmile má ve sloupci haléře jedna částka, mají je všechny.
+- Dotyková plocha aspoň 44 px, tlačítko 52 px. Zaoblení: seznam 14, tlačítko 26, list 20.
 
-Přehled
-- Nadpis s 🎉, sdílený text plný emoji. Pruhy s podkladovou stopou u každého člověka nic neměří (podíl z celku je vidět z čísla).
-- Nový nákup přes `window.confirm`.
-- Částky jsou v proporcionálním písmu, sloupce čísel neladí.
+## Obrazovky
+1. **Účtenky**: logo přes obrazovku, papír visí z horní hrany. Vyfotit nebo vybrat. Rozdělaná účtenka je nad tlačítky.
+2. **Kdo platí?**: jména, Enter přidá dalšího.
+3. **Kdo co měl?**: nahoře ústřižek pro každého se jménem a částkou, vybraný je delší a oranžový. Klepnutí na řádek mu položku dá nebo vezme. „Upravit“ přepne na úpravu položek a součtu.
+4. **Vyúčtování**: celkem, lidé a částky, číslo účtu. Klepnutí na člověka otevře list s obrázkem, který odejde, a pod ním všechny jeho položky (na obrázku nejvýš 12 řádků). Rozdíl do 1 Kč je zaokrouhlení a nehlásí se.
+5. **Platba** (`/platba`): pro toho, kdo platí. Částka, QR a řádky ke zkopírování.
 
-Endpoint a klíč: viz `docs/SECURITY.md`.
+Na telefonu se vedlejší věci otevírají v listu zespodu, který jde stáhnout prstem. Od 1024 px je vlevo panel (účtenka, lidé, částky) a vpravo obsah; listy jsou okna uprostřed.
 
-## 2. Teze
+## Obrázek ke sdílení
+- Kreslí se v prohlížeči (`src/lib/share-image.ts`), šířka 1080 px, vždy světlý.
+- Účtenka z tiskárny na oranžové, papír visí z horní hrany. Písmo Martian Mono, názvy vlevo, částky vpravo pod sebou.
+- Nejdřív obchod a datum, pak kdo a kolik, dvojitá čára, položky, přerušovaná čára, QR a číslo účtu. Dole malá značka a adresa.
+- Písmo se musí načíst před kreslením (`loadFont`), jinak by se spadlo do jiného.
+- QR je černý na bílé, čtvercové body aspoň 8 px, okraj 4 body, bez loga uvnitř.
 
-Appka rozpočítává papírovou účtenku, tak vypadá jako účtenka. Celé rozhraní je **pokladní páska** položená na tmavém pultu: úzký pruh termopapíru s vytrženými okraji, tištěný jednou barvou inkoustu, čísla v neproporcionálním písmu srovnaná do sloupce, oddělovače z pomlček. Výsledek na konci je nová účtenka: kdo kolik platí.
-
-Design read: nástroj (Operate) pro lidi u stolu po nákupu nebo v restauraci, jednou rukou na telefonu; zároveň ukázka do portfolia, takže desktop nesmí být zvětšený mobil.
-Dials: VARIANCE 5, MOTION 3, DENSITY 6.
-
-## 3. Systém
-
-Barvy (jediný motiv, žádný dark mode: papír je fyzický objekt, pult je jeho okolí)
-| token | hodnota | použití |
-|---|---|---|
-| `--pult` | `#151617` | pozadí stránky |
-| `--pult-ink` | `#e6e7e3` | text na pultu |
-| `--pult-muted` | `#8d908c` | vedlejší text na pultu (5,9:1) |
-| `--paper` | `#eef0ec` | páska, chladný termopapír, ne krém |
-| `--ink` | `#1b1c1e` | tisk |
-| `--ink-soft` | `#5b5e62` | vedlejší tisk (5,6:1 na papíře) |
-| `--rule` | `#b4b7b3` | tečkované a čárkované linky |
-| `--red` | `#c4301c` | druhá barva termotisku: jen chyba, rozdíl, nerozdělené |
-
-Jediný akcent je červená a znamená vždy „něco nesedí“. Výběr a primární akce jsou **inverzní tisk** (černý blok, papírový text), jak to umí termotiskárna. Lidé se nerozlišují barvou, ale písmenem: A, B, C… (štítek vedle jména i v přiřazení).
-
-Písmo
-- Archivo (variabilní, osa šířky). Nadpisy: Archivo 125 % šířky, 800, verzálky jen u hlavičky účtenky.
-- IBM Plex Mono na všechna čísla, ceny, štítky lidí, oddělovače, hlavičku účtenky. `tabular-nums`.
-- Žádné Geist, Inter, serif.
-
-Tvar
-- Radius 0 všude. Žádné stíny, žádný blur, žádné gradienty (kromě masky vytrženého okraje).
-- Páska: max 34rem, horní a dolní okraj zubatý (CSS maska), mezi bloky čárkovaná linka z pomlček.
-- Řádek položky: název, tečkovaná výplň, cena vpravo. Pod ním štítky lidí.
-- Tlačítka: primární = inverzní blok s verzálkami Plex Mono, sekundární = rámeček 1,5 px inkoustu. Min. výška 48 px, štítky lidí 44 px.
-
-Rozvržení
-- Mobil (pod 1024 px): pult nahoře s názvem a krokem, páska přes celou šířku s 12px okrajem, akční lišta dole na pultu.
-- Desktop: dva sloupce. Vlevo na pultu velký název, krokovník svisle (text, ne dlaždice) a průběžné součty po lidech; vpravo páska. Akční tlačítko je na konci pásky, ne přes celou obrazovku.
-
-Pohyb (střídmě, jen kde nese obsah)
-- Přechod kroku: páska „vyjede z tiskárny“, `clip-path` shora dolů, 420 ms, ease-out.
-- Načítání účtenky: řádky se tisknou jeden po druhém (placeholder řádky z teček), text říká, co se děje.
-- Přehled: razítko „SOUHLASÍ“ / „NESEDÍ“ dopadne jednou (scale 1,15 → 1).
-- `prefers-reduced-motion`: vše bez animace, finální stavy.
-
-Copy
-- Česky, věcně, bez emoji a bez dlouhých pomlček. Jména lidí jsou nepovinná: prázdné pole ukazuje „Osoba A“ a štítek s písmenem funguje i bez jména.
-- Sdílený text je čistý text bez emoji, sloupce zarovnané mezerami.
-
-## 4. Co se vědomě nedělá
-- Žádný hero, landing ani marketingový text: appka začíná rovnou účtenkou.
-- Žádná ilustrace ani fotka účtenky navíc. Jediný obraz je vyfocená účtenka uživatele (náhled).
+## Pohyb
+Křivka `cubic-bezier(0.32, 0.72, 0, 1)`: obrazovka 0,38 s, list 0,42 s, výběr ústřižku 0,3 s, papír na úvodu vyjede za 0,7 s. Při omezeném pohybu bez animací.

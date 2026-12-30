@@ -65,3 +65,16 @@
 - Limit je nastaven na reálné použití party u stolu (1 až 5 fotek),
   ne na ochranu proti cílenému útoku; CGNAT mobilních operátorů může
   sdílet IP mezi víc lidmi, proto je okno spíš benevolentní.
+
+## Číslo účtu a platební odkaz
+
+- Číslo účtu a jméno žijí jen v `localStorage` (`uctenky:ucet:v1`). Nejdou
+  do žádného požadavku ani do konzole. V Nastavení je jde smazat.
+- Odkaz na platbu je `/platba#1.<base64url>`. Část za `#` prohlížeč na server
+  neposílá. Není to šifrování: kdo má odkaz, údaje si přečte.
+- Odkaz může sestavit kdokoli. `decodePayment` proto znovu ověří IBAN, částku,
+  typy a délky, odstraní řídicí a směrové znaky a hotový text QR z odkazu nikdy
+  nepřebírá, skládá ho z ověřených hodnot. React vše vypisuje jako text.
+- Stránka má `noindex` (meta i hlavička) a `Referrer-Policy: no-referrer`.
+- QR i obrázky vznikají v prohlížeči (`uqr`, licence MIT), z cizích serverů se
+  nic nenačítá.

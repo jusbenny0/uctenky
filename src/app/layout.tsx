@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
-import "@fontsource-variable/anybody/wdth.css";
-import "@fontsource-variable/martian-mono/index.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Účtenky: rozpočítání nákupu",
-  description: "Vyfoťte účtenku, přiřaďte položky lidem a pošlete jim, kolik kdo platí.",
-  appleWebApp: { capable: true, statusBarStyle: "black-translucent", title: "Účtenky" },
+  metadataBase: new URL("https://uctenky.bmq.cz"),
+  title: "Účtenky",
+  description: "Vyfoťte účtenku, rozdělte ji mezi lidi a pošlete jim, kolik mají zaplatit.",
+  applicationName: "Účtenky",
+  appleWebApp: { capable: true, statusBarStyle: "default", title: "Účtenky" },
+  openGraph: { title: "Účtenky", description: "Vyfoťte účtenku, rozdělte ji mezi lidi a pošlete jim, kolik mají zaplatit.", locale: "cs_CZ", type: "website" },
+  twitter: { card: "summary_large_image" },
   formatDetection: { telephone: false },
 };
 
@@ -14,13 +16,17 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
-  themeColor: "#151617",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f2f2f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#000000" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="cs" className="antialiased">
-      <body className="min-h-dvh">{children}</body>
+    <html lang="cs">
+      <body>{children}</body>
     </html>
   );
 }

@@ -2,15 +2,32 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { Person, PersonSummary, ReceiptData } from "@/types/receipt";
 import { splitHalireEvenly } from "@/lib/split.mjs";
+import { isRounding } from "@/lib/price.mjs";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-/** Lidé se na pásce nerozlišují barvou, ale písmenem: A, B, C … */
+/** Lidé bez jména se rozlišují písmenem: A, B, C … */
 export function personLetter(index: number): string {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
   return index < letters.length ? letters[index] : String(index + 1);
+}
+
+/** „0,5 l“ a „s hranolky“ se na konci řádku nerozdělí. */
+export function keepTogether(text: string): string {
+  return text.replace(/(\d) (?=\p{L}{1,2}(?!\p{L}))/gu, "$1\u00a0").replace(/(?<=^| )([ksvzouai]) /giu, "$1\u00a0");
+}
+
+/** 1 položka, 2 položky, 5 položek */
+export function plural(n: number, one: string, few: string, many: string): string {
+  return `${n}\u00a0${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
+}
+
+/** Datum z účtenky je většinou RRRR-MM-DD; cokoli jiného se ukáže tak, jak je. */
+export function formatDate(date?: string): string {
+  const m = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(date?.trim() ?? "");
+  return m ? `${Number(m[3])}. ${Number(m[2])}. ${m[1]}` : (date?.trim() ?? "");
 }
 
 /** Zobrazované jméno: když je prázdné, použije se štítek „Osoba A“. */
@@ -18,9 +35,15 @@ export function personLabel(name: string, index: number): string {
   return name.trim() || `Osoba ${personLetter(index)}`;
 }
 
-export function formatCurrency(amount: number, currency = "Kč"): string {
-  const rounded = Math.round(amount * 100) / 100;
-  return `${rounded.toLocaleString("cs-CZ", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
+/** Má aspoň jedna částka haléře? Pak je ukáže celý sloupec, aby číslice seděly pod sebou. */
+export function hasCents(amounts: number[]): boolean {
+  return amounts.some((a) => Math.round(a * 100) % 100 !== 0);
+}
+
+/** Celé koruny bez „,00“. Haléře se nikdy nezaokrouhlují pryč; `cents` je vynutí kvůli sloupci. */
+export function formatCurrency(amount: number, currency = "Kč", cents = hasCents([amount])): string {
+  const digits = cents || hasCents([amount]) ? 2 : 0;
+  return `${(Math.round(amount * 100) / 100).toLocaleString("cs-CZ", { minimumFractionDigits: digits, maximumFractionDigits: digits })}\u00a0${currency}`;
 }
 
 /**
@@ -57,7 +80,7 @@ export function summarize(receipt: ReceiptData, people: Person[]) {
   const assignedHalire = receipt.items
     .filter((it) => it.assignedTo.length > 0)
     .reduce((s, it) => s + Math.round(it.price * 100), 0);
-  const unassignedCount = receipt.items.filter((it) => it.assignedTo.length === 0).length;
+  const unassignedCount = receipt.items.filter((it) => it.assignedTo.length === 0 && Math.round(it.price * 100) !== 0).length;
   const differenceHalire = totalHalire - assignedHalire;
 
   return {
@@ -65,6 +88,6 @@ export function summarize(receipt: ReceiptData, people: Person[]) {
     assigned: assignedHalire / 100,
     unassignedCount,
     difference: differenceHalire / 100,
-    isMatch: Math.abs(differenceHalire) <= 5,
+    isMatch: unassignedCount === 0 && isRounding(differenceHalire),
   };
 }
