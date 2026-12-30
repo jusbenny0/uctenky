@@ -68,7 +68,7 @@ function KeyForm({ value, reason, onSave, onRemove }: { value: string; reason: s
         <label className="row"><span className="row-label w-14">Klíč</span><input data-autofocus type="password" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="AIza…" autoComplete="off" spellCheck={false} className="input" /></label>
         <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" className="row font-medium"><span className="flex-1">Získat klíč u Googlu</span><ExternalLink className="h-5 w-5" strokeWidth={1.9} aria-hidden="true" /></a>
       </div>
-      <p className="note text-ink-2">Klíč se ukládá jen v tomto prohlížeči.</p>
+      <p className="note text-ink-2">Uloží se jen tady, s fotkou jde přes náš server do Googlu.</p>
       <button type="submit" disabled={!draft.trim()} className="btn btn-main mt-5">Uložit</button>
       {value && <button type="button" onClick={() => close(onRemove)} className="btn btn-red mt-2.5">Smazat klíč</button>}
     </form>
