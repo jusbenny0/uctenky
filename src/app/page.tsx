@@ -9,11 +9,16 @@ import { ItemsScreen } from "@/components/ItemsScreen";
 import { BillScreen } from "@/components/BillScreen";
 import { AccountSheet, KeySheet, SettingsSheet } from "@/components/SettingsSheets";
 import { Sheet } from "@/components/ui";
+import { ReplaceSheet } from "@/components/ReplaceSheet";
+import { decodeReceipt, isReceiptLink } from "@/lib/receipt-link.mjs";
+import { fromLink, sameReceipt } from "@/lib/linked-receipt";
 import { clearState, loadAccount, loadState, saveAccount, saveState } from "@/lib/storage";
 
 const KEY_STORAGE = "gemini_api_key";
 const SAVE_DEBOUNCE_MS = 400;
 const STEPS: Step[] = ["upload", "people", "assign", "overview"];
+const BAD_LINK = "Odkaz není celý, nechte si ho poslat znovu.";
+const clearHash = () => window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
 const initialPeople = (): Person[] => [0, 1].map(() => ({ id: `person-${crypto.randomUUID()}`, name: "" }));
 
 export default function Home() {
@@ -30,6 +35,8 @@ export default function Home() {
   const [showAccount, setShowAccount] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [onlyOpen, setOnlyOpen] = useState(false);
+  const [incoming, setIncoming] = useState<ReceiptData | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [isBack, setIsBack] = useState(false);
   const [storageReady, setStorageReady] = useState(false);
   const pendingKeyRef = useRef<KeyHandlers | null>(null);
@@ -51,6 +58,49 @@ export default function Home() {
     return () => { active = false; };
   }, []);
 
+  const openReceipt = (data: ReceiptData) => {
+    setPreview((old) => { if (old) URL.revokeObjectURL(old); return null; });
+    setReceipt(data);
+    setOnlyOpen(false);
+    setNotice(null);
+    setIncoming(null);
+    setShowAccount(false);
+    setShowSettings(false);
+    setShowKey(false);
+    setShowPhoto(false);
+    setIsBack(false);
+    setStep("people");
+    clearHash();
+  };
+  // Účtenka z odkazu. Rozdělanou práci nikdy nepřepíše bez zeptání; adresa se čistí až po rozhodnutí.
+  const openLink = (current: ReceiptData | null) => {
+    if (!isReceiptLink(window.location.hash)) return;
+    const link = decodeReceipt(window.location.hash);
+    if (!link) {
+      setIncoming(null);
+      setNotice(BAD_LINK);
+      setStep("upload");
+      clearHash();
+      return;
+    }
+    const data = fromLink(link);
+    if (!current) openReceipt(data);
+    else if (sameReceipt(current, data)) {
+      setIncoming(null);
+      setNotice(null);
+      setStep((now) => (now === "upload" ? "people" : now));
+      clearHash();
+    }
+    else setIncoming(data);
+  };
+  const openLinkRef = useRef(openLink);
+  useEffect(() => { openLinkRef.current = openLink; });
+  useEffect(() => {
+    const onHash = () => openLinkRef.current(latestStateRef.current.receipt);
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
   // Z2: obnovení uloženého stavu. Jen v useEffect (hydratace), stejně jako klíč výše.
   // Uložit se smí až po tomto pokusu o načtení (storageReady), jinak by se prázdný
   // počáteční stav přepsal přes uložený (B4).
@@ -63,6 +113,7 @@ export default function Home() {
       setStep(stored.receipt ? stored.step : "upload");
     }
     setAccount(loadAccount());
+    openLinkRef.current(stored?.receipt ?? null);
     setStorageReady(true);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
@@ -128,7 +179,7 @@ export default function Home() {
     setKeyReason(null);
     pendingKeyRef.current = null;
   };
-  const go = (next: Step) => { setIsBack(STEPS.indexOf(next) < STEPS.indexOf(step)); setStep(next); };
+  const go = (next: Step) => { setNotice(null); setIsBack(STEPS.indexOf(next) < STEPS.indexOf(step)); setStep(next); };
   const onAccount = (next: Account | null) => { setAccount(next); saveAccount(next); };
   const onAnalysis = (data: ReceiptData, url?: string) => { setReceipt(data); setPreview((old) => { if (old && old !== url) URL.revokeObjectURL(old); return url || null; }); setOnlyOpen(false); go("people"); };
   const onPeople = (next: Person[]) => {
@@ -155,6 +206,7 @@ export default function Home() {
       {(step === "upload" || !receipt) && (
         <HomeScreen
           current={receipt}
+          notice={notice}
           apiKey={apiKey}
           serverKey={serverKey}
           onAnalysisComplete={onAnalysis}
@@ -203,6 +255,9 @@ export default function Home() {
       )}
       {showAccount && <AccountSheet account={account} onSave={onAccount} onClose={closeAccount} />}
       {showKey && <KeySheet value={apiKey} reason={keyReason} onClose={closeKey} onSave={saveKey} onRemove={removeKey} />}
+      {incoming && receipt && (
+        <ReplaceSheet current={receipt} onReplace={() => openReceipt(incoming)} onKeep={() => { setIncoming(null); clearHash(); }} />
+      )}
       {showPhoto && preview && (
         <Sheet title="Účtenka" onClose={closePhoto}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
