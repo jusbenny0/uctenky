@@ -191,6 +191,7 @@ export default function Home() {
   };
   const reset = () => { if (preview) URL.revokeObjectURL(preview); setReceipt(null); setPreview(null); setPeople(initialPeople()); setOnlyOpen(false); go("upload"); clearState(); };
 
+  const onRate = useCallback((rate: number) => setReceipt((r) => r && { ...r, rate }), []);
   const closeAccount = useCallback(() => setShowAccount(false), []);
   const closeSettings = useCallback(() => setShowSettings(false), []);
   const closePhoto = useCallback(() => setShowPhoto(false), []);
@@ -238,6 +239,7 @@ export default function Home() {
           account={account}
           photo={photo}
           onAccount={() => setShowAccount(true)}
+          onRate={onRate}
           onBack={() => go("assign")}
           onFixOpen={() => { setOnlyOpen(receipt.items.some((it) => it.assignedTo.length === 0)); go("assign"); }}
           onReset={reset}

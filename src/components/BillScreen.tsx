@@ -1,11 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Account, Person, ReceiptData } from "@/types/receipt";
 import { formatCurrency, formatDate, hasCents, personLabel, plural, summarize } from "@/lib/utils";
 import { AccountRow, Chevron, Screen, Sheet, useIsDesktop, useSheetClose } from "./ui";
 import { SideHead } from "./ReceiptSide";
 import { ShareView } from "./ShareView";
+import { RateRow, RateSheet, useCnbRate } from "./Rate";
+import { isCzk } from "@/lib/spayd.mjs";
 
 interface BillScreenProps {
   receipt: ReceiptData;
@@ -13,6 +15,7 @@ interface BillScreenProps {
   account: Account | null;
   photo: React.ReactNode;
   onAccount: () => void;
+  onRate: (rate: number) => void;
   onBack: () => void;
   onFixOpen: () => void;
   onReset: () => void;
@@ -30,13 +33,20 @@ function ConfirmReset({ onReset }: { onReset: () => void }) {
   );
 }
 
-export function BillScreen({ receipt, people, account, photo, onAccount, onBack, onFixOpen, onReset }: BillScreenProps) {
+export function BillScreen({ receipt, people, account, photo, onAccount, onRate, onBack, onFixOpen, onReset }: BillScreenProps) {
   const desktop = useIsDesktop();
   const [target, setTarget] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
   const sum = summarize(receipt, people);
   const cents = hasCents(sum.summaries.map((s) => s.total));
   const { currency } = receipt;
+
+  // První zjištěný kurz se s účtenkou uloží, aby všichni dostali částku podle stejného.
+  const cnb = useCnbRate(currency);
+  const [editRate, setEditRate] = useState(false);
+  const foreign = !isCzk(currency);
+  const rateLoading = foreign && !receipt.rate && cnb !== null;
+  useEffect(() => { if (cnb && !receipt.rate) onRate(cnb); }, [cnb, receipt.rate, onRate]);
 
   const chosen = target ?? (desktop ? PARTY : null);
   const chosenIndex = people.findIndex((p) => p.id === chosen);
@@ -50,9 +60,14 @@ export function BillScreen({ receipt, people, account, photo, onAccount, onBack,
       <Chevron />
     </button>
   );
-  const accountRow = <AccountRow account={account} onClick={onAccount} />;
+  const accountRow = (
+    <>
+      <AccountRow account={account} onClick={onAccount} />
+      {foreign && <RateRow receipt={receipt} loading={rateLoading} onClick={() => setEditRate(true)} />}
+    </>
+  );
   const share = chosen && (
-    <ShareView key={chosen} receipt={receipt} people={people} index={chosenIndex} account={account} issue={issue ? `${issue}, ${formatCurrency(Math.abs(sum.difference), currency)}` : null} onAccount={onAccount} />
+    <ShareView key={chosen} receipt={receipt} people={people} index={chosenIndex} account={account} issue={issue ? `${issue}, ${formatCurrency(Math.abs(sum.difference), currency)}` : null} onAccount={onAccount} rateLoading={rateLoading} onRate={() => setEditRate(true)} />
   );
 
   return (
@@ -103,6 +118,7 @@ export function BillScreen({ receipt, people, account, photo, onAccount, onBack,
           )}
         </>
       )}
+      {editRate && <RateSheet receipt={receipt} cnb={cnb ?? null} onSave={onRate} onClose={() => setEditRate(false)} />}
       {confirm && <Sheet title="Nová účtenka" onClose={() => setConfirm(false)}><ConfirmReset onReset={onReset} /></Sheet>}
     </Screen>
   );

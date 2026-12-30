@@ -20,6 +20,8 @@ Vlastní Gemini klíč zadaný v appce se ukládá jen ve vašem prohlížeči (
 
 Číslo účtu se ukládá také jen v prohlížeči. V odkazu na platbu jsou údaje za `#`, takže se na server neposílají. Appka peníze neposílá a neověřuje, jestli platba přišla.
 
-`npm test` ověří dělení na haléře, kontrolu čísla účtu, text QR Platby a platební odkaz.
+U účtenky v cizí měně se částky přepočítají na koruny denním kurzem ČNB, který jde ručně přepsat. Kurz stahuje server, prohlížeč mu neposílá nic z účtenky.
+
+`npm test` ověří dělení na haléře, kurz, kontrolu čísla účtu, text QR Platby a platební odkaz.
 
 Next.js 16, React 19, Tailwind 4, Gemini 2.5 Flash.

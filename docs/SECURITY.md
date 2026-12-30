@@ -83,3 +83,9 @@
 Odkaz `/#u=1.…` nese účtenku za `#`, na server nejde. Obsah může napsat kdokoli, proto ho
 `src/lib/receipt-link.mjs` celý ověřuje a vypisuje se jen jako text. Rozdělanou účtenku nepřepíše
 bez potvrzení a číslo účtu v prohlížeči nemění.
+
+## Kurz cizí měny
+`GET /api/kurz` nemá žádný vstup: vrátí denní kurzy ČNB a prohlížeč si měnu vybere sám. Server volá
+jedinou pevnou adresu, bez přesměrování a s limitem 4 s. Lístek čte `src/lib/cnb.mjs` přísně, jeden
+nečekaný řádek zahodí celou odpověď. V paměti ho drží 3 hodiny, při výpadku nejvýš den a znovu to
+zkouší nejdřív za minutu, takže ani mnoho požadavků ČNB nezahltí.

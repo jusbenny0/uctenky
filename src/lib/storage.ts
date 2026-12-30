@@ -1,5 +1,6 @@
 import type { Account, Person, ReceiptData, ReceiptItem, Step } from "@/types/receipt";
 import { isValidIban } from "@/lib/account.mjs";
+import { isRate } from "@/lib/currency.mjs";
 
 // Z2: stav přežije refresh. Klíč a tvar podle docs/PLAN-2026-12-09.md.
 const KEY = "uctenky:v1";
@@ -78,7 +79,10 @@ export function loadState(): StoredState | null {
     const raw = window.localStorage.getItem(KEY);
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
-    return isStoredState(parsed) ? parsed : null;
+    if (!isStoredState(parsed)) return null;
+    // Kurz je navíc: poškozený se zahodí, účtenka zůstane.
+    if (parsed.receipt && !isRate(parsed.receipt.rate)) delete parsed.receipt.rate;
+    return parsed;
   } catch {
     return null;
   }
