@@ -25,7 +25,6 @@ function ConfirmReset({ onReset }: { onReset: () => void }) {
   const close = useSheetClose();
   return (
     <>
-      <p className="pb-5 text-center text-ink-2">Rozdělená účtenka se smaže.</p>
       <button type="button" className="btn btn-red" onClick={() => close(onReset)}>Smazat a začít znovu</button>
       <button type="button" className="btn btn-gray mt-2.5" onClick={() => close()}>Zrušit</button>
     </>

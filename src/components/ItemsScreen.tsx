@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Plus, Users } from "lucide-react";
 import type { Person, ReceiptData, ReceiptItem } from "@/types/receipt";
-import { cn, formatCurrency, keepTogether, monograms, personLabel, plural, summarize } from "@/lib/utils";
+import { cn, formatCurrency, keepTogether, monograms, personLabel, summarize } from "@/lib/utils";
 import { Avatar, Chevron, Screen, Sheet, useIsDesktop, useSheetClose } from "./ui";
 import { SideHead } from "./ReceiptSide";
 
@@ -132,14 +132,7 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
         </>
       }
       footer={
-        !editing && (
-          <>
-            <button type="button" onClick={onContinue} className="btn btn-blue">Vyúčtovat</button>
-            <p className="num mt-2 text-center text-[15px] text-ink-2 lg:mt-0" role="status">
-              {open.length > 0 ? `Zbývá ${formatCurrency(Math.max(0, itemsHalire / 100 - assigned), currency)}` : "Vše rozdělené"}
-            </p>
-          </>
-        )
+        !editing && <button type="button" onClick={onContinue} className="btn btn-blue">Vyúčtovat</button>
       }
     >
       {!desktop && !editing && (
@@ -163,7 +156,7 @@ export function ItemsScreen({ receipt, people, isBack, onlyOpen, photo, onOnlyOp
 
       {!editing && items.length > 0 && (
         <div className={cn("flex min-h-11 items-center justify-between pl-4", mismatch && "mt-2")}>
-          <span className="text-[15px] text-ink-2">{onlyOpen ? plural(open.length, "nerozdělená", "nerozdělené", "nerozdělených") : plural(items.length, "položka", "položky", "položek")}</span>
+          <span className="num text-[15px] text-ink-2" role="status">{open.length > 0 ? `Zbývá ${formatCurrency(itemsHalire / 100 - assigned, currency)}` : "Vše rozdělené"}</span>
           {(onlyOpen || (open.length > 0 && open.length < items.length)) && (
             <button type="button" onClick={() => onOnlyOpen(!onlyOpen)} className="nav-btn text-[15px]">{onlyOpen ? "Zobrazit vše" : `Nerozdělené (${open.length})`}</button>
           )}

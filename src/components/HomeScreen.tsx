@@ -151,7 +151,7 @@ export function HomeScreen({ current, apiKey, serverKey, isBack, onAnalysisCompl
       actions={<button type="button" onClick={onSettings} className="nav-btn" aria-label="Nastavení"><Settings className="h-6 w-6" strokeWidth={1.9} /></button>}
     >
       <div
-        className={cn("mx-auto flex min-h-[calc(100dvh-150px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-[460px] flex-col rounded-[28px] lg:min-h-[min(620px,calc(100dvh-160px))] lg:bg-card lg:p-8", isDragging && "ring-3 ring-tint")}
+        className={cn("mx-auto flex min-h-[calc(100dvh-150px-env(safe-area-inset-top)-env(safe-area-inset-bottom))] w-full max-w-[460px] flex-col rounded-[28px] lg:min-h-[min(620px,calc(100dvh-160px))]", isDragging && "ring-3 ring-tint")}
         onDragEnter={(e) => { e.preventDefault(); setIsDragging(true); }}
         onDragOver={(e) => e.preventDefault()}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setIsDragging(false); }}

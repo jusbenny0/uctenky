@@ -36,8 +36,7 @@ export function PaymentView() {
   if (!payment) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-[460px] flex-col items-center justify-center px-6 text-center">
-        <h1 className="text-[22px] font-bold tracking-tight">Odkaz není celý</h1>
-        <p className="mt-2 text-ink-2">Nechte si ho poslat znovu.</p>
+        <h1 className="text-[22px] font-bold tracking-tight text-balance">Odkaz není celý, nechte si ho poslat znovu</h1>
       </main>
     );
   }
